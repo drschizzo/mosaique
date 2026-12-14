@@ -232,6 +232,29 @@ export class Hote implements MondePhysique {
     if (this.graphe.noeud(vers).type === 'region') this.entree(vers, arete.portLa);
   }
 
+  /**
+   * Téléportation brute (outil de débogage, jalon 3) : sortie de la région courante,
+   * chargement de la cible, entrée par son seuil. La traversée à pied la remplace.
+   */
+  async teleporter(region: string, seuil?: string) {
+    const de = this.courant;
+    const defDe = this.graphe.noeud(de);
+    if (defDe.type === 'region') this.sandboxes.get(de)?.envoyer({ t: 'sortie', seuil: Object.keys(defDe.ports)[0] });
+    const def = this.graphe.noeud(region);
+    const port = seuil ?? Object.keys(def.ports)[0];
+    this.courant = region;
+    this.placements = this.graphe.placer(region, this.options.profondeurGraphe);
+    this.appliquerPlacements();
+    const nv = this.noeuds.get(region)!;
+    if (nv.etatSol !== 'pret') await this.chargerSol(nv);
+    const p = def.ports[port];
+    const x = p.pos[0] - p.dir[0] * 4;
+    const z = p.pos[2] - p.dir[2] * 4;
+    this.visiteur.placer(x, nv.sol!.hauteur(x, z), z, Math.atan2(p.dir[0], p.dir[2]));
+    this.journaliser({ type: 'passation', noeud: region, details: { de, vers: region, seuil: port, teleportation: true } });
+    if (def.type === 'region') this.entree(region, port);
+  }
+
   private entree(region: string, seuil: string | null) {
     if (!seuil) return;
     const sb = this.sandboxes.get(region);

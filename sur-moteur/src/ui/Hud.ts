@@ -19,6 +19,11 @@ export class Hud {
         this.montrerDebug = !this.montrerDebug;
         e.preventDefault();
       }
+      // jalon 3 : téléportation brute vers l'autre région (débogage)
+      if (e.code === 'KeyT' && this.montrerDebug) {
+        const regions = Object.values(hote.monde.noeuds).filter((n) => n.type === 'region').map((n) => n.id);
+        hote.teleporter(regions[(regions.indexOf(hote.courant) + 1) % regions.length]);
+      }
     });
   }
 

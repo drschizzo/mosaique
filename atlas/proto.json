@@ -2,9 +2,22 @@
   "id": "proto",
   "version": "0.1.0",
   "regions": [
-    { "id": "foret", "chemin": "../regions/foret" }
+    {
+      "id": "foret",
+      "chemin": "../regions/foret"
+    },
+    {
+      "id": "canyon",
+      "chemin": "../regions/canyon"
+    }
   ],
   "liaisons": [],
-  "depart": { "region": "foret" },
-  "monde": { "heure": 13.5, "graine": 1889, "tickHz": 30 }
+  "depart": {
+    "region": "foret"
+  },
+  "monde": {
+    "heure": 13.5,
+    "graine": 1889,
+    "tickHz": 30
+  }
 }

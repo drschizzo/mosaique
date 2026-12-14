@@ -1,0 +1,580 @@
+#usda 1.0
+(
+    defaultPrim = "Canyon"
+    doc = "Région B — canyon du couchant. Layer de l'auteur : seuil, balises de pierre. Le relief vient du générateur."
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "Canyon" (
+    kind = "assembly"
+)
+{
+    def Scope "Seuils"
+    {
+        def MosaiqueSeuil "PisteEst"
+        {
+            string mosaique:id = "piste-est"
+            token mosaique:genre = "sentier"
+            double mosaique:largeur = 5
+            vector3d mosaique:dir = (1, 0, 0)
+            double3 xformOp:translate = (80, 4, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "Balises"
+    {
+        def Xform "Balise_01" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_01"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (61.74, 3.78, -4.19)
+            float xformOp:rotateY = 37
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_02" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_02"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (40.44, 3.55, -2.21)
+            float xformOp:rotateY = 74
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_03" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_03"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (32.79, 3.32, -22.92)
+            float xformOp:rotateY = 111
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_04" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_04"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (13.55, 3.08, -31.88)
+            float xformOp:rotateY = 148
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_05" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_05"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (13.7, 2.85, -53.75)
+            float xformOp:rotateY = 185
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_06" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_06"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (-3.85, 2.62, -66.41)
+            float xformOp:rotateY = 222
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_07" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_07"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (-8.93, 2.38, -88.62)
+            float xformOp:rotateY = 259
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+
+        def Xform "Balise_08" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI"]
+        )
+        {
+            string mosaique:instance:id = "Balises/Balise_08"
+            double mosaique:aplanir:rayon = 2.4
+            double3 xformOp:translate = (-29.29, 2.15, -88.95)
+            float xformOp:rotateY = 296
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+            def Cylinder "Assise" (
+                prepend apiSchemas = ["PhysicsCollisionAPI"]
+            )
+            {
+                double radius = 0.62
+                double height = 0.55
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.56, 0.42, 0.33)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0, 0.25, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cylinder "Milieu"
+            {
+                double radius = 0.48
+                double height = 0.5
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.62, 0.47, 0.36)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (0.04, 0.76, -0.03)
+                float xformOp:rotateY = 17
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+            }
+
+            def Cylinder "Haut"
+            {
+                double radius = 0.37
+                double height = 0.45
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.52, 0.39, 0.31)]
+                token mosaique:materiau = "pierre"
+                double3 xformOp:translate = (-0.03, 1.22, 0.02)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Vasque"
+            {
+                double radius = 0.5
+                double height = 0.32
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.28, 0.24, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, 1.58, 0)
+                float3 xformOp:scale = (1, -1, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+
+            def Sphere "Feu"
+            {
+                double radius = 0.3
+                color3f[] primvars:displayColor = [(0.30, 0.13, 0.06)]
+                token mosaique:materiau = "balise"
+                double3 xformOp:translate = (0, 1.78, 0)
+                float3 xformOp:scale = (1, 0.8, 1)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            }
+        }
+    }
+}

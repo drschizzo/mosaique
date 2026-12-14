@@ -1,0 +1,182 @@
+{
+  "id": "canyon",
+  "version": "1.0.0",
+  "protocole": "0.1",
+  "moteur": "0.1.0",
+  "nom": "Canyon du couchant",
+  "description": "Un canyon désertique figé au crépuscule. Une piste, des balises de pierre qui s'allument quand une cloche sonne quelque part.",
+  "emprise": {
+    "taille": [
+      160,
+      80,
+      220
+    ],
+    "budget": {
+      "triangles": 300000,
+      "msParTick": 2,
+      "memoireMo": 64
+    }
+  },
+  "seuils": [
+    {
+      "id": "piste-est",
+      "genre": "sentier",
+      "pose": {
+        "pos": [
+          80,
+          4,
+          0
+        ],
+        "dir": [
+          1,
+          0,
+          0
+        ],
+        "largeur": 5
+      },
+      "profil": {
+        "pas": 1,
+        "hauteurs": [
+          14,
+          13.224,
+          11.224,
+          8.49,
+          5.51,
+          2.776,
+          0.776,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.776,
+          2.776,
+          5.51,
+          8.49,
+          11.224,
+          13.224,
+          14
+        ]
+      },
+      "sol": [
+        "sable",
+        "roche"
+      ],
+      "vegetation": [
+        "cactus",
+        "broussaille"
+      ],
+      "lumiere": {
+        "heure": "imposee",
+        "valeur": 20.1,
+        "palette": [
+          "#ff8a50",
+          "#2a3168"
+        ]
+      },
+      "echelle": 1.0,
+      "epoque": "intemporel",
+      "tags": [
+        "desert",
+        "canyon",
+        "roche-rouge"
+      ]
+    }
+  ],
+  "ambiance": {
+    "heure": "imposee",
+    "valeur": 20.1,
+    "meteo": "imposee",
+    "brume": 0.12,
+    "soleilAzimut": 235
+  },
+  "lit": [
+    "monde.heure"
+  ],
+  "ecrit": [
+    "canyon.*"
+  ],
+  "evenements": {
+    "emet": [],
+    "ecoute": [
+      "cloche.sonnee"
+    ]
+  },
+  "pieces": {
+    "fournit": [],
+    "accepte": []
+  },
+  "licence": {
+    "code": "MIT",
+    "contenu": "CC-BY-4.0"
+  },
+  "auteurs": [
+    "auteur-b"
+  ],
+  "deriveDe": null,
+  "fichiers": {
+    "scene": "scene.usda",
+    "generateur": "generateur.py",
+    "comportement": "comportement.ts"
+  },
+  "parametres": {
+    "piste": [
+      [
+        80,
+        0
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        44,
+        -6
+      ],
+      [
+        26,
+        -22
+      ],
+      [
+        12,
+        -44
+      ],
+      [
+        4,
+        -64
+      ],
+      [
+        -8,
+        -82
+      ],
+      [
+        -28,
+        -94
+      ],
+      [
+        -50,
+        -98
+      ]
+    ],
+    "cactus": 70,
+    "balises": 8
+  },
+  "depart": {
+    "pos": [
+      70,
+      4,
+      1
+    ],
+    "dir": [
+      -1,
+      0,
+      0
+    ]
+  }
+}

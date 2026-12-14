@@ -102,6 +102,8 @@ class Exporteur:
         self.obstacles: list[list[float]] = []
         self.sol = None
         self.triangles = 0
+        # les prototypes d'instanciers ne sont dessinés qu'à travers leurs instances
+        self.prototypes = {t for p in Usd.PrimRange(self.racine) if p.IsA(UsdGeom.PointInstancer) for t in UsdGeom.PointInstancer(p).GetPrototypesRel().GetTargets()}
 
     def monde(self, prim) -> Gf.Matrix4d:
         return self.cache.GetLocalToWorldTransform(prim) * self.M0inv
@@ -122,6 +124,9 @@ class Exporteur:
         for p in it:
             if p != prim and p.HasAPI(API_INSTANCE):
                 noeuds.append(self._instance(glb, p))
+                it.PruneChildren()
+                continue
+            if p.GetPath() in self.prototypes:
                 it.PruneChildren()
                 continue
             if p.IsA(UsdGeom.PointInstancer):

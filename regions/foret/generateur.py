@@ -104,9 +104,9 @@ def generer(g):
     pos_arbres = veg.disperser(t, rng, 4.2, lambda x, z: dens * d_bois(x, z) + 0.35 * lisser01(1 - np.minimum.reduce([x + 80, 80 - x, z + 80, 80 - z]) / 20), lambda x, z: proche(x, z, 3.5, 3.2))
     protos = []
     for v in range(3):
-        protos.append(g.prototype(f"Prototypes/Conifere{v}", veg.conifere(v), collision_rayon=0.06, collision_hauteur=0.5))
+        protos.append(g.prototype(f"Arbres/Prototypes/Conifere{v}", veg.conifere(v), collision_rayon=0.06, collision_hauteur=0.5))
     for v in range(2):
-        protos.append(g.prototype(f"Prototypes/Feuillu{v}", veg.feuillu(v), collision_rayon=0.07, collision_hauteur=0.5))
+        protos.append(g.prototype(f"Arbres/Prototypes/Feuillu{v}", veg.feuillu(v), collision_rayon=0.07, collision_hauteur=0.5))
     k = len(pos_arbres)
     altitude = lisser01((pos_arbres[:, 1] - 16) / 10)
     est_conifere = rng.uniform(0, 1, k) < 0.35 + 0.5 * altitude
@@ -118,7 +118,7 @@ def generer(g):
 
     # sous-bois
     pf = veg.disperser(t, rng, 1.9, veg.densite_bruit(23, 14.0, 0.0, 1.5), lambda x, z: proche(x, z, 1.8, 1.6))
-    fp = [g.prototype("Prototypes/Fougere", veg.fougere()), g.prototype("Prototypes/Buisson0", veg.buisson(0)), g.prototype("Prototypes/Buisson1", veg.buisson(1, "#5f7535"))]
+    fp = [g.prototype("SousBois/Prototypes/Fougere", veg.fougere()), g.prototype("SousBois/Prototypes/Buisson0", veg.buisson(0)), g.prototype("SousBois/Prototypes/Buisson1", veg.buisson(1, "#5f7535"))]
     kf = len(pf)
     idx_f = np.where(rng.uniform(0, 1, kf) < 0.8, 0, 1 + rng.integers(0, 2, kf))
     ech_f = np.where(idx_f == 0, rng.uniform(1.0, 2.0, kf), rng.uniform(1.2, 2.6, kf))
@@ -126,6 +126,6 @@ def generer(g):
 
     # rochers
     pr = veg.disperser(t, rng, 7.0, lambda x, z: 0.12 + 0.6 * lisser01((t.hauteur(x, z) - 22) / 8), lambda x, z: proche(x, z, 2.5, 1.0))
-    rp = [g.prototype(f"Prototypes/Rocher{v}", veg.rocher(v), collision_rayon=0.42, collision_hauteur=0.6) for v in range(3)]
+    rp = [g.prototype(f"Rochers/Prototypes/Rocher{v}", veg.rocher(v), collision_rayon=0.42, collision_hauteur=0.6) for v in range(3)]
     kr = len(pr)
     g.instancier("Rochers", rp, rng.integers(0, 3, kr), pr, rng.uniform(0, 2 * np.pi, kr), rng.uniform(0.8, 3.0, kr))

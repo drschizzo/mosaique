@@ -148,7 +148,8 @@
   "ambiance": {
     "heure": "subie",
     "meteo": "subie",
-    "brume": 0.15
+    "brume": 0.15,
+    "soleilAzimut": 150
   },
   "lit": [
     "monde.heure"
