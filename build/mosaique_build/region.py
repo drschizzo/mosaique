@@ -28,10 +28,11 @@ TAILLE_MAX_COMPORTEMENT = 256 * 1024
 
 
 def cle_region(dossier: Path) -> str:
-    fichiers = [p for p in dossier.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
-    fichiers += sources_python(MOTEUR_PY) + sources_python(Path(__file__).parent) + list(PLUGIN_USD.iterdir())
+    """Clé de cache : contenu du dossier de la région (indépendant de son emplacement) + outillage."""
+    propres = [p for p in dossier.rglob("*") if p.is_file() and "__pycache__" not in p.relative_to(dossier).parts]
+    fichiers = sources_python(MOTEUR_PY) + sources_python(Path(__file__).parent) + list(PLUGIN_USD.iterdir())
     fichiers += list((RACINE / "moteur" / "src").rglob("*.ts"))
-    return empreinte_fichiers(fichiers)
+    return sha256((empreinte_fichiers(propres, dossier) + empreinte_fichiers(fichiers)).encode())
 
 
 def env_build():
@@ -69,13 +70,17 @@ def empaqueter_comportement(source: Path, sortie: Path):
     verifier_comportement(source)
     esbuild = RACINE / "node_modules" / ".bin" / "esbuild"
     r = subprocess.run(
-        [str(esbuild), str(source), "--bundle", "--format=esm", "--platform=neutral", "--target=es2022", "--legal-comments=none", "--charset=utf8", f"--outfile={sortie}", "--log-level=warning"],
-        cwd=str(RACINE),
+        [str(esbuild), str(source), "--bundle", "--format=esm", "--platform=neutral", "--target=es2022", "--legal-comments=none", "--charset=utf8", f"--outfile={sortie}", "--log-level=warning", f"--alias:@mosaique/moteur={RACINE / 'moteur' / 'src' / 'index.ts'}"],
+        cwd=str(source.parent),
         capture_output=True,
         text=True,
     )
     if r.returncode != 0:
         raise ErreurContrat(f"empaquetage de {source} en échec :\n{r.stderr}")
+    # esbuild marque chaque module source par un commentaire « // chemin » : on les retire,
+    # pour que la sortie ne dépende pas de l'emplacement des dossiers (build reproductible).
+    js = re.sub(r"^// [^\n]*\.(?:ts|js)\n", "", sortie.read_text(encoding="utf-8"), flags=re.M)
+    sortie.write_text(js, encoding="utf-8")
     if sortie.stat().st_size > TAILLE_MAX_COMPORTEMENT:
         raise ErreurContrat(f"{source} : comportement trop gros ({sortie.stat().st_size} octets)")
 

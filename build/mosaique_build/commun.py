@@ -31,10 +31,10 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def empreinte_fichiers(fichiers) -> str:
+def empreinte_fichiers(fichiers, base: Path = RACINE) -> str:
     h = hashlib.sha256()
     for f in sorted(Path(x) for x in fichiers):
-        h.update(str(f.relative_to(RACINE)).encode())
+        h.update(f.relative_to(base).as_posix().encode())
         h.update(b"\0")
         h.update(f.read_bytes())
         h.update(b"\0")
