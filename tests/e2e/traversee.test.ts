@@ -94,7 +94,7 @@ describe('traversée A → B → A', () => {
     const b = res.bilan;
     console.log(`[mesure] ${res.gpu} · ${b.images} images · ${b.fpsMoyen.toFixed(1)} i/s · max ${b.imageMaxMs.toFixed(0)} ms · p99 ${b.p99Ms.toFixed(0)} ms`);
     for (const c of res.chargements)
-      console.log(`[chargement] ${c.noeud}/${c.fichier} ${(c.octets / 1e6).toFixed(2)} Mo · analyse ${c.analyseMs.toFixed(0)} ms · ajout ${c.ajoutMs.toFixed(0)} ms${c.images ? ` en ${c.images} images (max ${c.ajoutMaxMs.toFixed(1)} ms/image) · ${(c.octetsGpu / 2 ** 20).toFixed(1)} Mo GPU` : ''}`);
+      console.log(`[chargement] ${c.noeud}/${c.fichier} ${(c.octets / 1e6).toFixed(2)} Mo · décodage (Worker) ${c.analyseMs.toFixed(0)} ms · ajout ${c.ajoutMs.toFixed(0)} ms${c.images ? ` en ${c.images} images (max ${c.ajoutMaxMs.toFixed(1)} ms/image) · ${(c.octetsGpu / 2 ** 20).toFixed(1)} Mo GPU` : ''}`);
     for (const t of b.transitions) console.log(`[transition] ${t.temps.toFixed(1)} s ${t.nom} ${t.noeud ?? ''} : max ${t.imageMaxMs.toFixed(0)} ms · ${(t.trianglesMax / 1e6).toFixed(2)} M tri · ${t.gpuMoMax.toFixed(1)} Mo`);
     expect(b.images).toBeGreaterThan(100);
   });

@@ -9,6 +9,7 @@
  * - Comptabilité : octets GPU de chaque morceau (géométrie partagée comptée une fois).
  */
 import * as THREE from 'three';
+import type { Fabrique } from './Fabrique';
 
 export interface InfoTuile {
   cle: [number, number];
@@ -17,10 +18,13 @@ export interface InfoTuile {
 }
 
 interface Morceau {
-  objet: THREE.Object3D;
+  /** Index du nœud racine dans la description du glb. */
+  noeud: number;
+  objet: THREE.Object3D | null;
   octets: number;
   tuile?: InfoTuile;
   portee?: number;
+  ombre: boolean;
   ajoute: boolean;
 }
 
@@ -36,38 +40,45 @@ export function octetsGeometrie(g: THREE.BufferGeometry): number {
   return n;
 }
 
+/** Octets GPU d'une instance côté three.js : matrice 4×4 f32 et couleur f32×3. */
+const OCTETS_INSTANCE = 64 + 12;
+
 export class Detail {
   readonly morceaux: Morceau[] = [];
   readonly octets: number;
   readonly triangles: number;
+  readonly racine = new THREE.Group();
   private suivant = 0;
   private tmp = new THREE.Vector3();
   private inverse = new THREE.Matrix4();
   morceauxVisibles = 0;
 
-  constructor(readonly racine: THREE.Object3D) {
-    const vues = new Set<THREE.BufferGeometry>();
+  constructor(readonly fabrique: Fabrique) {
+    const desc = fabrique.desc;
+    const vus = new Set<number>();
     let total = 0;
     let tri = 0;
-    for (const enfant of [...racine.children]) {
-      let octets = 0;
-      enfant.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        if (!vues.has(m.geometry)) {
-          vues.add(m.geometry);
-          octets += octetsGeometrie(m.geometry);
+    const parcourir = (i: number): number => {
+      const n = desc.noeuds[i];
+      let o = 0;
+      if (n.mesh >= 0) {
+        const m = desc.meshes[n.mesh];
+        if (!vus.has(n.mesh)) {
+          vus.add(n.mesh);
+          o += m.octets;
         }
-        const im = o as THREE.InstancedMesh;
-        const n = im.isInstancedMesh ? im.count : 1;
-        tri += ((m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3) * n;
-        if (im.isInstancedMesh) octets += octetsAttribut(im.instanceMatrix) + octetsAttribut(im.instanceColor);
-      });
-      const ud = enfant.userData?.mosaique ?? {};
-      if (ud.ombre === false) enfant.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = false) : null));
+        const k = n.instances?.nombre ?? 1;
+        tri += m.triangles * k;
+        if (n.instances) o += k * OCTETS_INSTANCE;
+      }
+      for (const e of n.enfants) o += parcourir(e);
+      return o;
+    };
+    for (const r of desc.racines) {
+      const octets = parcourir(r);
+      const ud = (desc.noeuds[r].extras?.mosaique ?? {}) as { tuile?: InfoTuile; portee?: number | null; ombre?: boolean };
       total += octets;
-      this.morceaux.push({ objet: enfant, octets, tuile: ud.tuile, portee: ud.portee ?? undefined, ajoute: false });
-      enfant.removeFromParent();
+      this.morceaux.push({ noeud: r, objet: null, octets, tuile: ud.tuile, portee: ud.portee ?? undefined, ombre: ud.ombre !== false, ajoute: false });
     }
     this.octets = total;
     this.triangles = tri;
@@ -104,9 +115,12 @@ export class Detail {
     while (this.suivant < this.morceaux.length) {
       const m = this.morceaux[this.suivant];
       if (objets.length > 0 && (octets + m.octets > budgetOctets || performance.now() - t0 > budgetMs)) break;
-      this.racine.add(m.objet);
+      const o = this.fabrique.objet(m.noeud);
+      if (!m.ombre) o.traverse((x) => ((x as THREE.Mesh).isMesh ? ((x as THREE.Mesh).castShadow = false) : null));
+      m.objet = o;
+      this.racine.add(o);
       m.ajoute = true;
-      objets.push(m.objet);
+      objets.push(o);
       octets += m.octets;
       this.suivant++;
     }
@@ -120,6 +134,7 @@ export class Detail {
     let n = 0;
     for (const m of this.morceaux) {
       if (!m.ajoute) continue;
+      if (!m.objet) continue;
       if (m.portee !== undefined && m.tuile) {
         const d = Math.hypot(p.x - m.tuile.centre[0], p.z - m.tuile.centre[1]) - m.tuile.rayon;
         m.objet.visible = d <= m.portee;

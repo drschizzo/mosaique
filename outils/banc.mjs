@@ -4,10 +4,16 @@
  *   npm run banc                 # Chromium de Playwright, fenêtre visible, GPU réel
  *   npm run banc -- --chrome     # Google Chrome installé
  *   npm run banc -- --tours 3    # plusieurs traversées, la pire compte
+ *   npm run banc -- --sans-monde # ne reconstruit pas le monde (dist/monde existant)
  *
  * Construit le monde et le client de production, sert le résultat, fait la
  * traversée A → B → A à vitesse de marche réelle et vérifie le critère du
  * prototype 1 : 60 images/s en moyenne, aucune image au-delà de 50 ms.
+ * Rapporte aussi la charge (triangles, appels, mémoire GPU, tas JS) et le pire
+ * moment de chaque transition (préchargement, passations, libérations).
+ *
+ * Réglages à essayer si le critère n'est pas atteint : --url '&ombre=1024',
+ * '&dpr=1', '&portee=0.7' (portée des petits objets).
  * Le bilan est écrit dans tests/resultats/banc.json.
  */
 import { spawnSync } from 'node:child_process';
@@ -26,12 +32,14 @@ const opt = (nom, defaut) => {
 const tours = Number(opt('tours', 1));
 const largeur = Number(opt('largeur', 1920));
 const hauteur = Number(opt('hauteur', 1080));
+const extra = opt('url', '');
 
-if (!args.includes('--sans-build')) {
+if (!args.includes('--sans-monde')) {
   const r = spawnSync('npm', ['run', 'monde'], { cwd: RACINE, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
-  await build({ configFile: resolve(RACINE, 'sur-moteur/vite.config.ts'), root: resolve(RACINE, 'sur-moteur'), logLevel: 'warn' });
 }
+// le client est toujours reconstruit : il copie aussi le monde (dist/monde) dans sur-moteur/dist
+await build({ configFile: resolve(RACINE, 'sur-moteur/vite.config.ts'), root: resolve(RACINE, 'sur-moteur'), logLevel: 'warn' });
 const serveur = await preview({ configFile: resolve(RACINE, 'sur-moteur/vite.config.ts'), root: resolve(RACINE, 'sur-moteur'), preview: { port: 4174 } });
 const url = serveur.resolvedUrls.local[0];
 const navigateur = await chromium.launch({ headless: false, channel: args.includes('--chrome') ? 'chrome' : undefined, args: ['--ignore-gpu-blocklist'] });
@@ -42,15 +50,19 @@ try {
     const page = await navigateur.newPage({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 2 });
     const erreurs = [];
     page.on('pageerror', (e) => erreurs.push(e.message));
-    await page.goto(`${url}?auto&pilote=traversee&bench`);
+    await page.goto(`${url}?auto&pilote=traversee&bench${extra}`);
     await page.bringToFront();
     await page.waitForFunction(() => window.mosaique?.resultat, null, { timeout: 10 * 60_000, polling: 500 });
     const res = await page.evaluate(() => window.mosaique.resultat);
     gpu = res.gpu;
     const b = res.bilan;
     const pires = [...res.chargements].sort((a, c) => c.analyseMs + c.ajoutMs - (a.analyseMs + a.ajoutMs)).slice(0, 3);
-    bilans.push({ ...b, longuesTachesMs: undefined, nbLonguesTaches: b.longuesTachesMs.length, erreurs, pilote: res.pilote.fini && !res.pilote.bloque, ecran: res.ecran, chargementsLesPlusLourds: pires });
+    bilans.push({ ...b, longuesTachesMs: undefined, nbLonguesTaches: b.longuesTachesMs.length, erreurs, pilote: res.pilote.fini && !res.pilote.bloque, ecran: res.ecran, chargementsLesPlusLourds: pires, chargements: res.chargements });
+    const c = b.charge;
     console.log(`tour ${t + 1} : ${b.fpsMoyen.toFixed(1)} i/s, image max ${b.imageMaxMs.toFixed(1)} ms, p99 ${b.p99Ms.toFixed(1)} ms, > 50 ms : ${b.imagesAuDela50ms}`);
+    console.log(`  charge : pic ${(c.trianglesMax / 1e6).toFixed(2)} M triangles (moy. ${(c.trianglesMoyen / 1e6).toFixed(2)} M) · ${c.appelsMax} appels · ${c.gpuMoMax.toFixed(1)} Mo de géométrie GPU · tas JS ${c.tasMoMax?.toFixed(0) ?? 'n/d'} Mo`);
+    for (const tr of b.transitions) console.log(`  ${tr.temps.toFixed(1).padStart(5)} s  ${(tr.nom + ' ' + (tr.noeud ?? '')).padEnd(34)} image max ${tr.imageMaxMs.toFixed(1).padStart(6)} ms · > 50 ms : ${tr.imagesAuDela50ms} · ${tr.gpuMoMax.toFixed(1)} Mo`);
+    for (const ch of res.chargements.filter((x) => x.images)) console.log(`  ajout ${ch.noeud}/${ch.fichier} : ${ch.images} images, max ${ch.ajoutMaxMs.toFixed(1)} ms/image, analyse ${ch.analyseMs.toFixed(0)} ms`);
     await page.close();
   }
 } finally {

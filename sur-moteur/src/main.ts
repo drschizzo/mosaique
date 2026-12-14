@@ -17,6 +17,8 @@ async function lancer() {
     pixelRatio: Number(params.get('dpr') ?? OPTIONS_DEFAUT.pixelRatio),
     ombres: params.get('ombres') !== '0',
     tailleOmbre: Number(params.get('ombre') ?? OPTIONS_DEFAUT.tailleOmbre),
+    facteurPortee: Number(params.get('portee') ?? OPTIONS_DEFAUT.facteurPortee),
+    budgetTeleversement: Number(params.get('televersement') ?? OPTIONS_DEFAUT.budgetTeleversement / 2 ** 20) * 2 ** 20,
   };
   const hote = new Hote(canvas, monde, base, options);
   (window as any).mosaique = hote;

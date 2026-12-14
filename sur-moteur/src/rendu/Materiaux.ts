@@ -32,6 +32,15 @@ export class Materiaux {
     return this.table.get(nom) ?? this.table.get('pierre')!;
   }
 
+  /** Matériau commun et ombres selon la nature du matériau. */
+  regler(m: THREE.Mesh, nom: string) {
+    m.material = this.get(nom);
+    m.userData.materiau = nom;
+    const transparent = nom === 'eau' || nom === 'brume';
+    m.castShadow = !transparent;
+    m.receiveShadow = !transparent;
+  }
+
   /** Remplace les matériaux glTF par les matériaux communs ; ombres selon la nature. */
   adopter(racine: THREE.Object3D) {
     racine.traverse((o) => {

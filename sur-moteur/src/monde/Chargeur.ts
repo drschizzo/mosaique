@@ -1,13 +1,43 @@
-/** Chargement des chunks d'un nœud : sol (collisions), lointain, détail. */
+/**
+ * Chargement des chunks d'un nœud : sol (collisions), lointain, détail.
+ * Les glb sont téléchargés et décodés dans un Worker (décodeur Mosaïque) ;
+ * le fil de rendu ne reçoit que des tampons transférés et une description.
+ */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { DescriptionGlb } from './glbMosaique';
 import type { NoeudMonde } from './types';
 
-export class Chargeur {
-  private gltf = new GLTFLoader();
-  octetsCharges = 0;
+export interface GlbDecode {
+  desc: DescriptionGlb;
+  fichier: ArrayBuffer;
+  octets: number;
+  telechargementMs: number;
+  decodageMs: number;
+}
 
-  constructor(private readonly base: string) {}
+export class Chargeur {
+  octetsCharges = 0;
+  private workers: Worker[] = [];
+  private attente = new Map<number, { ok: (r: GlbDecode) => void; ko: (e: Error) => void }>();
+  private prochain = 0;
+
+  constructor(private readonly base: string, nbWorkers = 2) {
+    for (let i = 0; i < nbWorkers; i++) {
+      const w = new Worker(new URL('./decodeur.worker.ts', import.meta.url), { type: 'module', name: `decodeur-glb-${i}` });
+      w.addEventListener('message', (e: MessageEvent) => {
+        const d = e.data;
+        const p = this.attente.get(d.id);
+        if (!p) return;
+        this.attente.delete(d.id);
+        if (d.erreur) p.ko(new Error(d.erreur));
+        else {
+          this.octetsCharges += d.octets;
+          p.ok(d as GlbDecode);
+        }
+      });
+      this.workers.push(w);
+    }
+  }
 
   url(noeud: NoeudMonde, fichier: string): string {
     const f = noeud.fichiers[fichier];
@@ -18,32 +48,22 @@ export class Chargeur {
     return new URL(this.url(noeud, fichier), location.href).href;
   }
 
-  private async octets(noeud: NoeudMonde, fichier: string): Promise<ArrayBuffer> {
-    const r = await fetch(this.url(noeud, fichier));
-    if (!r.ok) throw new Error(`${noeud.id}/${fichier} : HTTP ${r.status}`);
+  async sol(noeud: NoeudMonde): Promise<Float32Array> {
+    const r = await fetch(this.url(noeud, noeud.sol.fichier));
+    if (!r.ok) throw new Error(`${noeud.id}/${noeud.sol.fichier} : HTTP ${r.status}`);
     const b = await r.arrayBuffer();
     this.octetsCharges += b.byteLength;
-    return b;
+    return new Float32Array(b);
   }
 
-  async sol(noeud: NoeudMonde): Promise<Float32Array> {
-    return new Float32Array(await this.octets(noeud, noeud.sol.fichier));
-  }
-
-  async glbMesure(noeud: NoeudMonde, fichier: string) {
-    const t0 = performance.now();
-    const b = await this.octets(noeud, fichier);
-    const telechargementMs = performance.now() - t0;
-    const g = await this.gltf.parseAsync(b, '');
-    g.scene.name = `${noeud.id}:${fichier}`;
-    return { scene: g.scene, octets: b.byteLength, telechargementMs };
-  }
-
-  async glb(noeud: NoeudMonde, fichier: string): Promise<THREE.Group> {
-    const b = await this.octets(noeud, fichier);
-    const g = await this.gltf.parseAsync(b, '');
-    g.scene.name = `${noeud.id}:${fichier}`;
-    return g.scene;
+  /** Télécharge et décode un glb hors du fil de rendu. */
+  glb(noeud: NoeudMonde, fichier: string): Promise<GlbDecode> {
+    const id = this.prochain++;
+    const w = this.workers[id % this.workers.length];
+    return new Promise((ok, ko) => {
+      this.attente.set(id, { ok, ko });
+      w.postMessage({ id, url: this.urlAbsolue(noeud, fichier) });
+    });
   }
 }
 

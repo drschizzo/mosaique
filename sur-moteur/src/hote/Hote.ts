@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import type { Commande, Entrees, MessageVersHote, MessageVersRegion } from '@mosaique/protocole';
 import { adoucir, lerpAngle, lerpHeure, lumierePourHeure, type Lumiere } from '../lumiere/ChampLumiere';
 import { Chargeur, liberer } from '../monde/Chargeur';
-import { Detail, octetsGeometrie } from '../monde/Detail';
+import { Detail } from '../monde/Detail';
+import { Fabrique } from '../monde/Fabrique';
 import { appliquer, Graphe, inverser, type Voisin } from '../monde/Graphe';
 import { Sol } from '../monde/Sol';
 import type { Interactif, Monde, NoeudMonde, Vec3 } from '../monde/types';
@@ -454,48 +455,44 @@ export class Hote implements MondePhysique {
     }
   }
 
-  private async mesurer(nv: NoeudVivant, fichier: string) {
+  private async decoder(nv: NoeudVivant, fichier: string) {
+    const d = await this.chargeur.glb(nv.def, fichier);
     const t0 = performance.now();
-    const { scene, octets, telechargementMs } = await this.chargeur.glbMesure(nv.def, fichier);
-    return { scene, mesure: { noeud: nv.def.id, fichier, octets, telechargementMs, analyseMs: performance.now() - t0 - telechargementMs, ajoutMs: 0, temps: this.temps } };
+    const fabrique = new Fabrique(d.desc, d.fichier, this.rendu.materiaux);
+    return { fabrique, mesure: { noeud: nv.def.id, fichier, octets: d.octets, telechargementMs: d.telechargementMs, analyseMs: d.decodageMs, ajoutMs: performance.now() - t0, temps: this.temps } };
   }
 
   private async chargerLointain(nv: NoeudVivant) {
     nv.etatLointain = 'en-cours';
-    const { scene: g, mesure } = await this.mesurer(nv, 'lointain.glb');
-    this.rendu.materiaux.adopter(g);
+    const { fabrique, mesure } = await this.decoder(nv, 'lointain.glb');
+    const g = fabrique.tout();
     let octets = 0;
-    g.traverse((o) => {
-      if (!(o as THREE.Mesh).isMesh) return;
-      (o as THREE.Mesh).castShadow = false;
-      octets += octetsGeometrie((o as THREE.Mesh).geometry);
-    });
+    for (const m of fabrique.desc.meshes) octets += m.octets;
+    g.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = false) : null));
     g.userData.octets = octets;
     g.visible = false;
     this.ajouts.push(() => {
       const t0 = performance.now();
       nv.groupe.add(g);
-      this.rendu.chaufferObjet(g);
+      this.rendu.televerser([g]);
       nv.lointain = g;
       nv.etatLointain = 'pret';
-      this.chargements.push({ ...mesure, ajoutMs: performance.now() - t0 });
+      this.chargements.push({ ...mesure, ajoutMs: mesure.ajoutMs + performance.now() - t0 });
     });
   }
 
   private async chargerDetail(nv: NoeudVivant) {
     nv.etatDetail = 'en-cours';
     const generation = nv.generation;
-    const { scene: g, mesure } = await this.mesurer(nv, 'detail.glb');
-    if (nv.generation !== generation) return void liberer(g);
-    this.rendu.materiaux.adopter(g);
-    const t0 = performance.now();
-    const d = new Detail(g);
+    const { fabrique, mesure } = await this.decoder(nv, 'detail.glb');
+    if (nv.generation !== generation) return;
+    const d = new Detail(fabrique);
     if (this.options.facteurPortee !== 1) for (const m of d.morceaux) if (m.portee !== undefined) m.portee *= this.options.facteurPortee;
-    g.visible = false;
-    nv.groupe.add(g);
+    d.racine.name = `${nv.def.id}:detail`;
+    d.racine.visible = false;
+    nv.groupe.add(d.racine);
     nv.tuiles = d;
-    const m = { ...mesure, analyseMs: mesure.analyseMs + performance.now() - t0, octetsGpu: d.octets };
-    this.etalements.push({ nv, ordonne: false, images: 0, ajoutMs: 0, ajoutMaxMs: 0, mesure: m });
+    this.etalements.push({ nv, ordonne: false, images: 0, ajoutMs: 0, ajoutMaxMs: 0, mesure: { ...mesure, octetsGpu: d.octets } });
   }
 
   /**
@@ -541,7 +538,7 @@ export class Hote implements MondePhysique {
     if (nv.etatDetail === 'pret') this.journaliser({ type: 'detail-libere', noeud: nv.def.id, details: { octetsGpu: nv.tuiles?.octets ?? 0 } });
     this.etalements = this.etalements.filter((e) => e.nv !== nv);
     if (nv.tuiles) {
-      for (const m of nv.tuiles.morceaux) liberer(m.objet);
+      for (const m of nv.tuiles.morceaux) if (m.objet) liberer(m.objet);
       liberer(nv.tuiles.racine);
     }
     if (nv.detail) liberer(nv.detail);
