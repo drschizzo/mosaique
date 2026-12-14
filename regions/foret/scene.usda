@@ -1,0 +1,135 @@
+#usda 1.0
+(
+    defaultPrim = "Foret"
+    doc = "Région A — forêt tempérée. Layer de l'auteur : structure, seuils, portique et cloche. Le terrain et la végétation viennent du générateur (layer plus faible)."
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "Foret" (
+    kind = "assembly"
+)
+{
+    def Scope "Seuils"
+    {
+        def MosaiqueSeuil "SentierOuest"
+        {
+            string mosaique:id = "sentier-ouest"
+            token mosaique:genre = "sentier"
+            double mosaique:largeur = 4
+            vector3d mosaique:dir = (-1, 0, 0)
+            double3 xformOp:translate = (-80, 14, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def MosaiqueSeuil "SentierNord"
+        {
+            string mosaique:id = "sentier-nord"
+            token mosaique:genre = "sentier"
+            double mosaique:largeur = 3
+            vector3d mosaique:dir = (0, 0, -1)
+            double3 xformOp:translate = (0, 17, -80)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "Portique" (
+        prepend apiSchemas = ["MosaiqueInstanceAPI"]
+    )
+    {
+        string mosaique:instance:id = "Portique"
+        double mosaique:aplanir:rayon = 6
+        double3 xformOp:translate = (8, 15, -14)
+        float xformOp:rotateY = 20
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+
+        def Cylinder "PilierGauche" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            double radius = 0.16
+            double height = 3.4
+            uniform token axis = "Y"
+            color3f[] primvars:displayColor = [(0.42, 0.29, 0.18)]
+            token mosaique:materiau = "bois"
+            double3 xformOp:translate = (-1.4, 1.7, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "PilierDroit" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            double radius = 0.16
+            double height = 3.4
+            uniform token axis = "Y"
+            color3f[] primvars:displayColor = [(0.42, 0.29, 0.18)]
+            token mosaique:materiau = "bois"
+            double3 xformOp:translate = (1.4, 1.7, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cube "Traverse"
+        {
+            double size = 1
+            color3f[] primvars:displayColor = [(0.36, 0.24, 0.15)]
+            token mosaique:materiau = "bois"
+            double3 xformOp:translate = (0, 3.35, 0)
+            float3 xformOp:scale = (3.4, 0.22, 0.26)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "Toit"
+        {
+            double size = 1
+            color3f[] primvars:displayColor = [(0.30, 0.20, 0.13)]
+            token mosaique:materiau = "bois"
+            double3 xformOp:translate = (0, 3.62, 0)
+            float3 xformOp:scale = (3.9, 0.12, 0.9)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Xform "Cloche" (
+            prepend apiSchemas = ["MosaiqueInstanceAPI", "MosaiqueInteractifAPI"]
+        )
+        {
+            string mosaique:instance:id = "Portique/Cloche"
+            token mosaique:interactif:action = "utiliser"
+            double mosaique:interactif:portee = 3.5
+            string mosaique:interactif:libelle = "Sonner la cloche"
+            double3 xformOp:translate = (0, 3.24, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+
+            def Cylinder "Attache"
+            {
+                double radius = 0.05
+                double height = 0.2
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.2, 0.2, 0.2)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, -0.1, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Cone "Corps"
+            {
+                double radius = 0.5
+                double height = 0.85
+                uniform token axis = "Y"
+                color3f[] primvars:displayColor = [(0.72, 0.50, 0.22)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, -0.55, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+
+            def Sphere "Battant"
+            {
+                double radius = 0.11
+                color3f[] primvars:displayColor = [(0.25, 0.22, 0.2)]
+                token mosaique:materiau = "metal"
+                double3 xformOp:translate = (0, -0.98, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+        }
+    }
+}

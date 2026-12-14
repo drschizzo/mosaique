@@ -1,0 +1,47 @@
+import { Hote, OPTIONS_DEFAUT } from './hote/Hote';
+import type { Monde } from './monde/types';
+import { Hud } from './ui/Hud';
+import { installerPilote } from './visiteur/Pilote';
+
+const params = new URLSearchParams(location.search);
+const base = params.get('monde') ?? './monde/';
+
+async function lancer() {
+  const accueil = document.getElementById('accueil')!;
+  const statut = document.getElementById('statut')!;
+  const canvas = document.getElementById('vue') as HTMLCanvasElement;
+  const monde: Monde = await (await fetch(`${base}monde.json`)).json();
+  if (monde.protocole !== '0.1') throw new Error(`protocole ${monde.protocole} non reconnu`);
+  const options = {
+    ...OPTIONS_DEFAUT,
+    pixelRatio: Number(params.get('dpr') ?? OPTIONS_DEFAUT.pixelRatio),
+    ombres: params.get('ombres') !== '0',
+    tailleOmbre: Number(params.get('ombre') ?? OPTIONS_DEFAUT.tailleOmbre),
+  };
+  const hote = new Hote(canvas, monde, base, options);
+  (window as any).mosaique = hote;
+  statut.textContent = 'Préparation de la première région…';
+  await hote.demarrer();
+  const hud = new Hud(hote);
+  const surImage = hote.surImage;
+  hote.surImage = (h) => {
+    surImage?.(h);
+    hud.mettreAJour();
+  };
+  installerPilote(hote, params);
+  statut.textContent = 'Cliquer pour marcher';
+  accueil.classList.add('pret');
+  const entrer = () => {
+    accueil.classList.add('cache');
+    hote.clavier.verrouiller();
+  };
+  accueil.addEventListener('click', entrer);
+  canvas.addEventListener('click', () => hote.clavier.verrouiller());
+  if (params.has('auto')) accueil.classList.add('cache');
+  requestAnimationFrame(hote.boucle);
+}
+
+lancer().catch((e) => {
+  console.error(e);
+  document.getElementById('statut')!.textContent = `Erreur : ${e.message}`;
+});

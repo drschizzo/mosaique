@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mosaïque · prototype 1</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      #vue { display: block; width: 100vw; height: 100vh; }
+      .hud { position: fixed; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; }
+      #lieu { top: 18px; left: 22px; font-size: 18px; font-weight: 600; letter-spacing: .02em; }
+      #info { top: 44px; left: 22px; font-size: 13px; opacity: .8; font-variant-numeric: tabular-nums; }
+      #viseur { top: 50%; left: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,.75); }
+      #action { top: calc(50% + 26px); left: 50%; transform: translateX(-50%); font-size: 15px; background: rgba(0,0,0,.45); padding: 5px 12px; border-radius: 6px; opacity: 0; transition: opacity .2s; }
+      #action.visible { opacity: 1; }
+      #message { bottom: 42px; left: 50%; transform: translateX(-50%); max-width: 640px; text-align: center; font-size: 15px; line-height: 1.45; background: rgba(0,0,0,.42); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .8s; }
+      #message.visible { opacity: 1; }
+      #debug { top: 70px; left: 22px; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre; background: rgba(0,0,0,.5); padding: 8px; border-radius: 4px; display: none; }
+      #accueil { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(ellipse at center, rgba(20,28,40,.82), rgba(8,10,16,.96)); color: #e8edf3; cursor: wait; transition: opacity .6s; }
+      #accueil.pret { cursor: pointer; }
+      #accueil.cache { opacity: 0; pointer-events: none; }
+      #accueil h1 { margin: 0; font-size: 42px; font-weight: 600; letter-spacing: .04em; }
+      #accueil p { margin: 0; max-width: 560px; text-align: center; line-height: 1.5; opacity: .85; }
+      #statut { font-size: 15px; padding: 8px 18px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; }
+      kbd { font: 12px ui-monospace, monospace; padding: 1px 5px; border: 1px solid rgba(255,255,255,.4); border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="vue"></canvas>
+    <div id="lieu" class="hud"></div>
+    <div id="info" class="hud"></div>
+    <div id="viseur" class="hud"></div>
+    <div id="action" class="hud"></div>
+    <div id="message" class="hud"></div>
+    <div id="debug" class="hud"></div>
+    <div id="accueil">
+      <h1>Mosaïque</h1>
+      <p>Prototype 1 : deux régions écrites séparément, une forêt et un canyon, reliées par une marche générée. On passe de l'une à l'autre en marchant.</p>
+      <p><kbd>W A S D</kbd> ou <kbd>Z Q S D</kbd> marcher · <kbd>Maj</kbd> courir · souris regarder · <kbd>E</kbd> utiliser · <kbd>F3</kbd> détails</p>
+      <div id="statut">Chargement…</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

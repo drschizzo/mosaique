@@ -22,6 +22,9 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "monde": "cd build && ../.venv/bin/python -m mosaique_build",
+    "dev": "npm run dev -w @mosaique/sur-moteur",
+    "demo": "npm run monde && npm run build -w @mosaique/sur-moteur && npm run preview -w @mosaique/sur-moteur"
   }
 }

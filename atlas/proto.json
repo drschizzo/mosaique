@@ -1,0 +1,10 @@
+{
+  "id": "proto",
+  "version": "0.1.0",
+  "regions": [
+    { "id": "foret", "chemin": "../regions/foret" }
+  ],
+  "liaisons": [],
+  "depart": { "region": "foret" },
+  "monde": { "heure": 13.5, "graine": 1889, "tickHz": 30 }
+}
