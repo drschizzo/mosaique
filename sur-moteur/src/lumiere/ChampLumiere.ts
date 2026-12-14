@@ -60,8 +60,12 @@ const lerp3 = (a: RVB, b: RVB, t: number): RVB => [lerp(a[0], b[0], t), lerp(a[1
 /** Élévation du soleil (radians) : jour d'été, lever 5 h 30, coucher 20 h 30. */
 export function elevationSoleil(h: number): number {
   const max = (62 * Math.PI) / 180;
-  const t = (h - 5.5) / 15;
-  return Math.sin(Math.PI * t) * max * (t >= 0 && t <= 1 ? 1 : 0.35);
+  const x = ((h % 24) + 24) % 24;
+  const t = (x - 5.5) / 15;
+  if (t >= 0 && t <= 1) return Math.sin(Math.PI * t) * max;
+  // nuit (9 h) : le soleil passe sous l'horizon et revient, sans saut à minuit
+  const u = (((x - 20.5) % 24) + 24) % 24 / 9;
+  return -Math.sin(Math.PI * u) * max * 0.35;
 }
 
 export function lumierePourHeure(heure: number, azimut: number, brume = 0): Lumiere {
