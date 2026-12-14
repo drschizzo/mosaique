@@ -95,6 +95,43 @@ export class Rendu {
     o.visible = visible;
   }
 
+  /**
+   * Téléverse sur le GPU la géométrie et les instances d'objets fraîchement ajoutés, sans rien
+   * dessiner (drawRange vide) : le coût est celui du transfert, pas de la rastérisation.
+   */
+  televerser(objets: THREE.Object3D[]) {
+    if (!objets.length) return;
+    const s = new THREE.Scene();
+    const parents = objets.map((o) => o.parent);
+    const geos = new Map<THREE.BufferGeometry, { start: number; count: number }>();
+    const etats: [THREE.Object3D, boolean, boolean][] = [];
+    for (const o of objets) {
+      s.add(o);
+      o.traverse((m) => {
+        etats.push([m, m.visible, m.frustumCulled]);
+        m.visible = true;
+        m.frustumCulled = false;
+        const g = (m as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+        if ((m as THREE.Mesh).isMesh && g && !geos.has(g)) {
+          geos.set(g, { ...g.drawRange });
+          g.setDrawRange(0, 0);
+        }
+      });
+    }
+    const auto = this.renderer.shadowMap.autoUpdate;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setRenderTarget(this.cibleChauffe);
+    this.renderer.render(s, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.shadowMap.autoUpdate = auto;
+    for (const [g, r] of geos) g.setDrawRange(r.start, r.count);
+    for (const [m, v, f] of etats) {
+      m.visible = v;
+      m.frustumCulled = f;
+    }
+    objets.forEach((o, i) => parents[i]?.add(o));
+  }
+
   appliquerLumiere(l: Lumiere) {
     const ce = Math.cos(l.elevation);
     this.dirSoleil.set(Math.sin(l.azimut) * ce, Math.sin(l.elevation), Math.cos(l.azimut) * ce).normalize();

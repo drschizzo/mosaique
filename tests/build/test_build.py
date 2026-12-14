@@ -90,3 +90,35 @@ class _Rep:
 
     def __truediv__(self, nom):
         return self.d if nom == "fichiers" else self.d / nom
+
+
+def _json_glb(chemin):
+    import struct
+
+    data = chemin.read_bytes()
+    (n,) = struct.unpack_from("<I", data, 12)
+    return json.loads(data[20 : 20 + n])
+
+
+def test_detail_en_tuiles_avec_portee(monde_ref):
+    """Le détail est livré en tuiles (ajout étalé, culling) ; l'herbe déclare une portée et ne projette pas d'ombre."""
+    monde = json.loads((monde_ref["sortie"] / "monde.json").read_text())
+    for nid in ("foret", "canyon"):
+        doc = _json_glb(monde_ref["sortie"] / "noeuds" / nid / "detail.glb")
+        tuiles = [n for n in doc["nodes"] if n.get("extras", {}).get("mosaique", {}).get("tuile")]
+        cles = {tuple(n["extras"]["mosaique"]["tuile"]["cle"]) for n in tuiles}
+        assert len(cles) == monde["noeuds"][nid]["charge"]["tuiles"] >= 20
+        herbe = [n for n in tuiles if n["name"].startswith("Herbe_")]
+        assert herbe and all(n["extras"]["mosaique"]["portee"] == 45 and n["extras"]["mosaique"]["ombre"] is False for n in herbe)
+        # chaque tuile reste petite : l'ajout d'une tuile tient dans une image
+        assert monde["noeuds"][nid]["charge"]["gpuOctets"] / len(cles) < 2 * 2**20
+
+
+def test_charge_significative(monde_ref):
+    """Garde-fou : le prototype doit rester assez lourd pour que le banc de transition veuille dire quelque chose."""
+    monde = json.loads((monde_ref["sortie"] / "monde.json").read_text())
+    for nid in ("foret", "canyon"):
+        n = monde["noeuds"][nid]
+        assert n["triangles"]["detail"] > 2_500_000
+        assert n["triangles"]["uniques"] > 350_000
+        assert n["charge"]["gpuOctets"] > 8 * 2**20

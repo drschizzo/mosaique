@@ -267,6 +267,8 @@ def construire_col(liaison: dict, port_a: dict, port_b: dict, ecart_score: float
     _vegetation(stage, t, co, rng, da.get("vegetation", []), lambda q: 0.55 * (1 - lisser01(q / (0.42 * L))), "VegetationA")
     _vegetation(stage, t, co, rng, db.get("vegetation", []), lambda q: 0.4 * lisser01((q - 0.58 * L) / (0.42 * L)), "VegetationB")
     _rochers(stage, t, co, rng, L, roche_a="#85817a", roche_b="#a86446")
+    _couvert(stage, t, co, rng, L, "#6f9a45", "#b8a86a")
+    _eboulis(stage, t, co, rng, L, "#85817a", "#a86446")
     stage.GetRootLayer().Save()
     return {"longueur": round(L, 2), "virage": round(float(np.degrees(virage)), 1), "denivele": denivele, "bascule": 0.5}
 
@@ -314,7 +316,7 @@ def _vegetation(stage, t, co, rng, noms, densite, nom):
         au = np.abs(u)
         return densite(s) * (au > 5.5) * (au < 28) * (a0 > 2) * (a1 < -2)
 
-    pos = veg.disperser(t, rng, 3.6, dens)
+    pos = veg.disperser(t, rng, 2.7, dens)
     if not len(pos):
         return
     k = len(pos)
@@ -344,6 +346,55 @@ def _rochers(stage, t, co, rng, L, roche_a, roche_b):
     s, *_ = co.coordonnees(pos[:, 0], pos[:, 2])
     teinte = melanger(c(roche_a), c(roche_b), lisser01((s - 0.3 * L) / (0.4 * L)))
     musd.ecrire_instancier(stage, "/Marche/Rochers", protos, rng.integers(0, 3, k), pos - [0, 0.2, 0], rng.uniform(0, 2 * np.pi, k), rng.uniform(0.8, 3.2, k), teinte)
+
+
+def _couvert(stage, t, co, rng, L, herbe_a, herbe_b):
+    """Herbe du sol : verte côté A, sèche côté B, rare au col. Courte portée, sans ombre."""
+    from mosaique_moteur import vegetation as veg
+
+    protos = []
+    for v in range(3):
+        chemin = f"/Marche/Couvert/Prototypes/Touffe{v}"
+        musd.ecrire_prototype(stage, chemin, veg.herbe(20 + v, "#ffffff"))
+        protos.append(chemin)
+
+    def dens(x, z):
+        s, u, a0, a1 = co.coordonnees(x, z)
+        au = np.abs(u)
+        return (0.7 - 0.5 * _bosse(s, 0.5 * L, 0.25 * L)) * (au > 2.0) * (au < 26) * (a0 > 1) * (a1 < -1)
+
+    pos = veg.disperser(t, rng, 0.8, dens)
+    k = len(pos)
+    if not k:
+        return
+    s, *_ = co.coordonnees(pos[:, 0], pos[:, 2])
+    teinte = melanger(c(herbe_a), c(herbe_b), lisser01((s - 0.35 * L) / (0.3 * L))) * rng.uniform(0.85, 1.1, (k, 1))
+    musd.ecrire_instancier(stage, "/Marche/Couvert", protos, rng.integers(0, 3, k), pos - [0, 0.05, 0], rng.uniform(0, 2 * np.pi, k), rng.uniform(0.6, 1.3, k), teinte, portee=45, ombre=False)
+
+
+def _eboulis(stage, t, co, rng, L, roche_a, roche_b):
+    """Éboulis du col : géométrie propre (non instanciée), surtout autour de la gorge."""
+    from mosaique_moteur import vegetation as veg
+    from mosaique_moteur.maillage import Maillage
+
+    def dens(x, z):
+        s, u, a0, a1 = co.coordonnees(x, z)
+        au = np.abs(u)
+        return (0.1 + 0.6 * _bosse(s, 0.5 * L, 0.3 * L)) * (au > 3.5) * (au < 24) * (a0 > 1) * (a1 < -1)
+
+    pos = veg.disperser(t, rng, 1.4, dens)
+    if not len(pos):
+        return
+    s_tous, *_ = co.coordonnees(pos[:, 0], pos[:, 2])
+    pierres = []
+    for (x, y, z), si in zip(pos, s_tous):
+        teinte = melanger(c(roche_a), c(roche_b), lisser01((si - 0.3 * L) / (0.4 * L)))
+        taille = rng.uniform(0.25, 1.2)
+        m = veg.rocher_unique(rng, taille, "#ffffff", subdivisions=1 if taille < 0.7 else 2)
+        m.couleurs = np.clip(m.couleurs * teinte, 0, 1)
+        pierres.append(m.translater((x, y - 0.1 * taille, z)))
+    if pierres:
+        musd.ecrire_maillage(stage, "/Marche/Eboulis", Maillage.fusionner(pierres), "roche")
 
 
 # --------------------------------------------------------- terra incognita
@@ -420,7 +471,8 @@ def _exporter(rep: Path, noeud: dict):
             "chemins": {"Axe": ex.chemins["Axe"]},
             "interactifs": [],
             "instances": [],
-            "triangles": {"detail": ex.triangles, "lointain": 0},
+            "triangles": {"detail": ex.triangles, "uniques": ex.triangles_uniques, "lointain": 0},
+            "charge": {"instances": ex.nb_instances, "tuiles": ex.nb_tuiles, "gpuOctets": ex.octets_gpu},
             "fichiers": {n: {"chemin": n, "sha256": sha256((f / n).read_bytes()), "octets": (f / n).stat().st_size} for n in ("detail.glb", "sol.bin")},
         }
     )

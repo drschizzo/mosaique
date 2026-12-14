@@ -48,7 +48,17 @@ _ICO_F = np.array(
 )
 
 
+_ICO_CACHE: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+
+
 def icosphere(rayon: float = 1.0, subdivisions: int = 0, couleur=(1, 1, 1)) -> Maillage:
+    if subdivisions not in _ICO_CACHE:
+        _ICO_CACHE[subdivisions] = _icosphere_unite(subdivisions)
+    pts, faces = _ICO_CACHE[subdivisions]
+    return Maillage(pts * rayon, faces.copy(), couleur)
+
+
+def _icosphere_unite(subdivisions: int):
     pts = [p / np.linalg.norm(p) for p in _ICO_P]
     faces = [tuple(f) for f in _ICO_F]
     for _ in range(subdivisions):
@@ -66,13 +76,17 @@ def icosphere(rayon: float = 1.0, subdivisions: int = 0, couleur=(1, 1, 1)) -> M
             ab, bc, ca = milieu(a, b), milieu(b, c), milieu(c, a)
             nf += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
         faces = nf
-    return Maillage(np.array(pts) * rayon, faces, couleur)
+    return np.array(pts), np.array(faces, dtype=np.int64)
 
 
-def bosseler(m: Maillage, amplitude: float, frequence: float, graine: int) -> Maillage:
+def bosseler(m: Maillage, amplitude: float, frequence: float, graine: int, octaves: int = 1) -> Maillage:
     """Déforme radialement un maillage par du bruit (rochers, feuillages)."""
     r = m.copie()
-    n = bruit2(r.points[:, 0] * frequence + 17.3, r.points[:, 2] * frequence + r.points[:, 1] * frequence * 0.7, graine)
+    n = np.zeros(len(r.points))
+    a, f = 1.0, frequence
+    for o in range(octaves):
+        n += a * bruit2(r.points[:, 0] * f + 17.3 + 31.7 * o, r.points[:, 2] * f + r.points[:, 1] * f * 0.7, graine + 101 * o)
+        a, f = a * 0.5, f * 2.1
     centre = r.points.mean(axis=0)
     d = r.points - centre
     norme = np.linalg.norm(d, axis=1, keepdims=True)
@@ -104,3 +118,55 @@ def ruban(centre_ligne, largeur: float, y_decalage: float = 0.0, couleur=(1, 1, 
         a, b, cc, dd = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
         faces += [[a, b, cc], [b, dd, cc]]
     return Maillage(pts, faces, couleur)
+
+
+def cylindre(a, b, r_a: float, r_b: float, cotes: int = 6, couleur=(1, 1, 1), bouchon=True) -> Maillage:
+    """Fût tronconique du point a au point b (branches, troncs couchés)."""
+    a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+    axe = b - a
+    L = np.linalg.norm(axe)
+    w = axe / L
+    u = np.cross(w, [0.0, 1.0, 0.0] if abs(w[1]) < 0.9 else [1.0, 0.0, 0.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(w, u)
+    ang = np.arange(cotes) * (2 * np.pi / cotes)
+    cercle = np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * v
+    pts = np.concatenate([a + cercle * r_a, b + cercle * r_b, [b]])
+    faces = []
+    for i in range(cotes):
+        j = (i + 1) % cotes
+        faces += [[i, j, cotes + i], [j, cotes + j, cotes + i]]
+        if bouchon:
+            faces.append([cotes + i, cotes + j, 2 * cotes])
+    return Maillage(pts, faces, couleur)
+
+
+def double_face(m: Maillage) -> Maillage:
+    """Ajoute l'envers de chaque triangle (feuilles, brins d'herbe : matériaux à une face)."""
+    return Maillage(m.points, np.concatenate([m.faces, m.faces[:, ::-1]]), m.couleurs)
+
+
+def muret(ligne, rng, hauteur: float = 0.8, epaisseur: float = 0.6, pierre: float = 0.4, couleur=(0.5, 0.5, 0.5), sol=None) -> Maillage:
+    """Mur de pierres sèches le long d'une polyligne (x, z) : une boîte bosselée par pierre, toutes différentes."""
+    ligne = np.asarray(ligne, dtype=np.float64)
+    seg = np.diff(ligne, axis=0)
+    cumul = np.concatenate([[0.0], np.cumsum(np.linalg.norm(seg, axis=1))])
+    pierres = []
+    rangs = max(1, int(round(hauteur / pierre)))
+    for r in range(rangs):
+        s = (r % 2) * pierre * 0.5
+        while s < cumul[-1]:
+            lg = pierre * rng.uniform(0.8, 1.5)
+            m = s + lg / 2
+            x = np.interp(m, cumul, ligne[:, 0])
+            z = np.interp(m, cumul, ligne[:, 1])
+            k = min(np.searchsorted(cumul, m) - 1, len(seg) - 1)
+            ang = np.arctan2(seg[max(k, 0), 1], seg[max(k, 0), 0])
+            y0 = float(sol(np.array([x]), np.array([z]))[0]) if sol is not None else 0.0
+            h = pierre * rng.uniform(0.7, 1.0)
+            b = boite(lg * 0.95, h, epaisseur * rng.uniform(0.8, 1.0))
+            b = Maillage(b.points + rng.normal(0, 0.03, b.points.shape), b.faces)
+            b = b.tourner_y(-ang).translater((x, y0 + (r + 0.5) * pierre * 0.95 - 0.08, z))
+            pierres.append(b.teinter(np.clip(np.asarray(couleur) * rng.uniform(0.8, 1.15), 0, 1)))
+            s += lg
+    return Maillage.fusionner(pierres)

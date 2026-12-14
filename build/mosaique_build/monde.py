@@ -68,7 +68,7 @@ def construire_monde(chemin_atlas: Path, sortie: Path, cache: Path, journal=prin
     for rid, (dossier, _m) in sorted(regions.items()):
         noeud, rep, neuf = construire_region(dossier, cache, journal)
         noeuds[rid], reps[rid] = noeud, rep
-        rapport["noeuds"].append({"id": rid, "type": "region", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"]})
+        rapport["noeuds"].append({"id": rid, "type": "region", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"], "uniques": noeud["triangles"]["uniques"], "gpuMo": round(noeud["charge"]["gpuOctets"] / 2**20, 1), "instances": noeud["charge"]["instances"], "tuiles": noeud["charge"]["tuiles"]})
 
     try:
         from .marche import construire_marche, construire_terra
@@ -82,7 +82,7 @@ def construire_monde(chemin_atlas: Path, sortie: Path, cache: Path, journal=prin
             noeuds[noeud["id"]], reps[noeud["id"]] = noeud, rep
             aretes.append({"a": {"noeud": a["region"], "port": a["seuil"]}, "b": {"noeud": noeud["id"], "port": "a"}})
             aretes.append({"a": {"noeud": noeud["id"], "port": "b"}, "b": {"noeud": b["region"], "port": b["seuil"]}})
-            rapport["noeuds"].append({"id": noeud["id"], "type": "marche", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"], "archetype": noeud["archetype"], "ecart": noeud["ecart"]})
+            rapport["noeuds"].append({"id": noeud["id"], "type": "marche", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"], "uniques": noeud["triangles"]["uniques"], "gpuMo": round(noeud["charge"]["gpuOctets"] / 2**20, 1), "instances": noeud["charge"]["instances"], "tuiles": noeud["charge"]["tuiles"], "archetype": noeud["archetype"], "ecart": noeud["ecart"]})
         for rid, (_d, m) in sorted(regions.items()):
             for s in m["seuils"]:
                 if (rid, s["id"]) in utilises:
@@ -90,7 +90,7 @@ def construire_monde(chemin_atlas: Path, sortie: Path, cache: Path, journal=prin
                 noeud, rep, neuf = construire_terra(rid, noeuds[rid]["ports"][s["id"]], cache, journal)
                 noeuds[noeud["id"]], reps[noeud["id"]] = noeud, rep
                 aretes.append({"a": {"noeud": rid, "port": s["id"]}, "b": {"noeud": noeud["id"], "port": "a"}})
-                rapport["noeuds"].append({"id": noeud["id"], "type": "terra", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"]})
+                rapport["noeuds"].append({"id": noeud["id"], "type": "terra", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"], "uniques": noeud["triangles"]["uniques"], "gpuMo": round(noeud["charge"]["gpuOctets"] / 2**20, 1), "instances": noeud["charge"]["instances"], "tuiles": noeud["charge"]["tuiles"]})
 
     verifier_coutures(noeuds, aretes, reps)
     composer_usd(cache, reps, noeuds)

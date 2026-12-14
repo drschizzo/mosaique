@@ -71,3 +71,10 @@ def test_genres_incompatibles(monde_ref):
     pb["descripteur"]["genre"] = "ciel"
     with pytest.raises(ErreurContrat, match="incompatibles"):
         construire_marche({"id": "x", "a": {}, "b": {}}, pa, pb, monde_ref["racine"] / "cache-x")
+
+
+def test_memoire_depassee(monde_neuf):
+    m = monde_neuf["racine"] / "regions" / "canyon" / "manifeste.json"
+    editer_json(m, lambda d: d["emprise"]["budget"].update(memoireMo=4))
+    with pytest.raises(ErreurContrat, match="budget mémoire"):
+        construire(monde_neuf["atlas"], monde_neuf["racine"])

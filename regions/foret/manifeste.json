@@ -12,9 +12,9 @@
       160
     ],
     "budget": {
-      "triangles": 300000,
+      "triangles": 9000000,
       "msParTick": 2,
-      "memoireMo": 64
+      "memoireMo": 96
     }
   },
   "seuils": [

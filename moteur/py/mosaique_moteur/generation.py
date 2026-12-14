@@ -55,3 +55,6 @@ class Generation:
 
     def courbe(self, nom, points, role="chemin"):
         return musd.ecrire_chemin(self.stage, self.chemin(nom), points, role)
+
+    def obstacles(self, nom, positions_xz, rayons):
+        return musd.ecrire_obstacles(self.stage, self.chemin(nom), positions_xz, rayons)

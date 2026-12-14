@@ -1,4 +1,5 @@
 /** Interface minimale : où l'on est, l'heure, la fluidité, l'objet utilisable, les invitations. */
+import { Mesures } from '../mesures/Mesures';
 import type { Hote } from '../hote/Hote';
 
 const fmtHeure = (h: number) => `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -59,9 +60,12 @@ export class Hud {
       const lignes = [
         `nœud ${h.courant} · s=${def.type !== 'region' ? h.progression(h.courant).toFixed(2) : '-'}`,
         `pos ${h.visiteur.x.toFixed(1)} ${h.visiteur.pied.toFixed(1)} ${h.visiteur.z.toFixed(1)} · ${h.visiteur.vitesse.toFixed(1)} m/s`,
-        `appels ${r.render.calls} · triangles ${(r.render.triangles / 1000).toFixed(0)} k · géométries ${r.memory.geometries}`,
-        `chargé ${(h.chargeur.octetsCharges / 1e6).toFixed(1)} Mo`,
-        ...[...h.noeuds.values()].map((n) => `  ${n.def.id.padEnd(22)} sol:${n.etatSol[0]} loin:${n.etatLointain[0]} détail:${n.etatDetail[0]}${n.detail?.visible ? '*' : ''}${n.lointain?.visible ? ' (lointain)' : ''}`),
+        `appels ${r.render.calls} · triangles ${(r.render.triangles / 1e6).toFixed(2)} M · géométries ${r.memory.geometries}`,
+        `GPU (géométrie) ${(h.memoireGpu().total / 2 ** 20).toFixed(1)} Mo · tas JS ${Mesures.tas() >= 0 ? (Mesures.tas() / 2 ** 20).toFixed(0) + ' Mo' : 'n/d'} · téléchargé ${(h.chargeur.octetsCharges / 1e6).toFixed(1)} Mo`,
+        ...[...h.noeuds.values()].map(
+          (n) =>
+            `  ${n.def.id.padEnd(22)} sol:${n.etatSol[0]} loin:${n.etatLointain[0]} détail:${n.etatDetail[0]}${n.tuiles && !n.tuiles.complet ? ` ${(n.tuiles.progression * 100).toFixed(0)}%` : ''}${n.detail?.visible ? `* ${n.tuiles?.morceauxVisibles ?? 0}/${n.tuiles?.morceaux.length ?? 0} morceaux` : ''}${n.lointain?.visible ? ' (lointain)' : ''}${n.tuiles ? ` · ${(n.tuiles.octets / 2 ** 20).toFixed(1)} Mo` : ''}`,
+        ),
         ...[...h.sandboxes.values()].map((s) => `  worker ${s.noeud.id} ${s.etat} · ${(s.msTotal / Math.max(1, s.nbMessages)).toFixed(2)} ms/msg (max ${s.msMax.toFixed(1)}) · ${s.derniereEmpreinte}`),
         `bus : ${h.bus.journal.map((e) => e.nom).join(', ') || '—'}`,
       ];

@@ -202,8 +202,11 @@ export function scenarioTraversee(h: Hote): Etape[] {
     { marque: 'retour-seuil-b' },
     { suivre: { noeud: marche, chemin: 'Axe', sens: (-sensMarche) as 1 | -1, depuis: 'debut' } },
     { marque: 'retour-seuil-a' },
-    { suivre: { noeud: a, chemin: cheminA, sens: -1, jusqua: 0.35, depuis: 'debut' } },
+    { suivre: { noeud: a, chemin: cheminA, sens: -1, jusqua: 0.6, depuis: 'debut' } },
     { marque: 'arrivee' },
+    // on reste un moment en A : le détail de B, devenu inutile, doit être libéré (contrôle de fuite)
+    { attendre: h.options.delaiDechargement + 2 },
+    { marque: 'fin' },
   );
   return etapes;
 }
@@ -232,7 +235,10 @@ export function installerPilote(h: Hote, params: URLSearchParams) {
   h.pilote = p;
   h.mesures.demarrer();
   p.surFin = async (r) => {
-    const bilan = h.mesures.arreter();
+    const moments = h.evenements
+      .filter((e) => ['passation', 'worker-demarre', 'detail-pret', 'detail-libere'].includes(e.type) && e.temps > 0.5)
+      .map((e) => ({ nom: e.type, temps: e.temps, noeud: e.noeud }));
+    const bilan = h.mesures.arreter(moments);
     const empreintes = await h.terminer();
     const gl = h.rendu.renderer.getContext() as WebGL2RenderingContext;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -248,6 +254,8 @@ export function installerPilote(h: Hote, params: URLSearchParams) {
       ecritures: Object.fromEntries(h.etatMonde),
       bus: h.bus.journal,
       octets: h.chargeur.octetsCharges,
+      memoireFin: h.memoireGpu(),
+      chargesNoeuds: Object.fromEntries(Object.values(h.monde.noeuds).map((n) => [n.id, { triangles: n.triangles, charge: n.charge }])),
       gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
       ecran: { largeur: innerWidth, hauteur: innerHeight, pixelRatio: h.rendu.renderer.getPixelRatio() },
       agent: navigator.userAgent,
@@ -260,6 +268,8 @@ export function installerPilote(h: Hote, params: URLSearchParams) {
 
 function afficherBilan(b: ReturnType<Hote['mesures']['arreter']>) {
   const el = document.getElementById('message')!;
-  el.innerHTML = `<b>Banc de traversée</b><br>${b.images} images en ${b.duree.toFixed(1)} s · ${b.fpsMoyen.toFixed(1)} i/s en moyenne<br>image la plus longue : ${b.imageMaxMs.toFixed(1)} ms · p99 ${b.p99Ms.toFixed(1)} ms<br>images &gt; 50 ms : ${b.imagesAuDela50ms} · &gt; 33 ms : ${b.imagesAuDela33ms}<br>critère : 60 i/s de moyenne et aucune image &gt; 50 ms → <b>${b.fpsMoyen >= 58 && b.imagesAuDela50ms === 0 ? 'atteint' : 'non atteint'}</b>`;
+  const c = b.charge;
+  const pireTransition = b.transitions.reduce((m, t) => (t.imageMaxMs > m.imageMaxMs ? t : m), { imageMaxMs: 0, nom: '-', noeud: '' } as { imageMaxMs: number; nom: string; noeud?: string });
+  el.innerHTML = `<b>Banc de traversée</b><br>${b.images} images en ${b.duree.toFixed(1)} s · ${b.fpsMoyen.toFixed(1)} i/s en moyenne<br>image la plus longue : ${b.imageMaxMs.toFixed(1)} ms · p99 ${b.p99Ms.toFixed(1)} ms<br>images &gt; 50 ms : ${b.imagesAuDela50ms} · &gt; 33 ms : ${b.imagesAuDela33ms}<br>pire transition : ${pireTransition.imageMaxMs.toFixed(1)} ms (${pireTransition.nom} ${pireTransition.noeud ?? ''})<br>charge max : ${(c.trianglesMax / 1e6).toFixed(2)} M triangles · ${c.appelsMax} appels · ${c.gpuMoMax.toFixed(1)} Mo GPU${c.tasMoMax ? ` · tas ${c.tasMoMax.toFixed(0)} Mo` : ''}<br>critère : 60 i/s de moyenne et aucune image &gt; 50 ms → <b>${b.fpsMoyen >= 58 && b.imagesAuDela50ms === 0 ? 'atteint' : 'non atteint'}</b>`;
   el.classList.add('visible');
 }

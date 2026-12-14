@@ -71,9 +71,17 @@ def ecrire_prototype(stage: Usd.Stage, chemin: str, parties, collision_rayon: fl
         UsdPhysics.CollisionAPI.Apply(cyl.GetPrim())
 
 
-def ecrire_instancier(stage: Usd.Stage, chemin: str, prototypes: list[str], indices, positions, angles_y, echelles, teintes=None):
-    """PointInstancer : rotation autour de Y uniquement, échelle uniforme, teinte par instance."""
+def ecrire_instancier(stage: Usd.Stage, chemin: str, prototypes: list[str], indices, positions, angles_y, echelles, teintes=None, portee: float | None = None, ombre: bool = True):
+    """PointInstancer : rotation autour de Y uniquement, échelle uniforme, teinte par instance.
+
+    `portee` : distance au-delà de laquelle le host ne dessine plus ces instances (herbe, petits objets).
+    `ombre` : les instances projettent-elles une ombre ?
+    """
     inst = UsdGeom.PointInstancer.Define(stage, chemin)
+    if portee is not None:
+        inst.GetPrim().CreateAttribute("mosaique:portee", Sdf.ValueTypeNames.Float, custom=True).Set(float(portee))
+    if not ombre:
+        inst.GetPrim().CreateAttribute("mosaique:ombre", Sdf.ValueTypeNames.Bool, custom=True).Set(False)
     rel = inst.CreatePrototypesRel()
     for p in prototypes:
         rel.AddTarget(Sdf.Path(p))
@@ -88,6 +96,19 @@ def ecrire_instancier(stage: Usd.Stage, chemin: str, prototypes: list[str], indi
         pv = UsdGeom.PrimvarsAPI(inst).CreatePrimvar("mosaique:teinte", Sdf.ValueTypeNames.Color3fArray, UsdGeom.Tokens.vertex)
         pv.Set(_cols(teintes))
     return inst
+
+
+def ecrire_obstacles(stage: Usd.Stage, chemin: str, positions_xz, rayons, hauteur: float = 2.0):
+    """Cylindres de collision (guides, non rendus) pour de la géométrie non instanciée : rochers, troncs."""
+    UsdGeom.Scope.Define(stage, chemin)
+    for i, ((x, z), r) in enumerate(zip(np.asarray(positions_xz, dtype=np.float64), np.asarray(rayons, dtype=np.float64))):
+        cyl = UsdGeom.Cylinder.Define(stage, f"{chemin}/O{i:04d}")
+        cyl.CreateRadiusAttr(float(round(r, 3)))
+        cyl.CreateHeightAttr(float(hauteur))
+        cyl.CreateAxisAttr("Y")
+        cyl.CreatePurposeAttr(UsdGeom.Tokens.guide)
+        UsdGeom.Xformable(cyl).AddTranslateOp().Set(Gf.Vec3d(round(float(x), 3), 0.0, round(float(z), 3)))
+        UsdPhysics.CollisionAPI.Apply(cyl.GetPrim())
 
 
 def ecrire_chemin(stage: Usd.Stage, chemin: str, points3d, role: str = "chemin"):

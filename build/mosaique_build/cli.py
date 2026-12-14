@@ -31,4 +31,4 @@ def main(argv=None):
         Path(a.rapport).write_text(json.dumps(rapport, ensure_ascii=False, indent=1, sort_keys=True))
     print(f"monde construit en {time.time() - t0:.1f} s → {a.sortie}")
     for n in rapport["noeuds"]:
-        print(f"  {n['id']:<28} {n['type']:<8} {'reconstruit' if n['reconstruit'] else 'cache':<11} {n['triangles']:>8} triangles")
+        print(f"  {n['id']:<26} {n['type']:<7} {'reconstruit' if n['reconstruit'] else 'cache':<11} {n['triangles']:>9} tri. ({n['uniques']:>7} uniques)  {n['instances']:>6} instances  {n['tuiles']:>3} tuiles  {n['gpuMo']:>6} Mo GPU")

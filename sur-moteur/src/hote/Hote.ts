@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { Commande, Entrees, MessageVersHote, MessageVersRegion } from '@mosaique/protocole';
 import { adoucir, lerpAngle, lerpHeure, lumierePourHeure, type Lumiere } from '../lumiere/ChampLumiere';
 import { Chargeur, liberer } from '../monde/Chargeur';
+import { Detail, octetsGeometrie } from '../monde/Detail';
 import { appliquer, Graphe, inverser, type Voisin } from '../monde/Graphe';
 import { Sol } from '../monde/Sol';
 import type { Interactif, Monde, NoeudMonde, Vec3 } from '../monde/types';
@@ -29,7 +30,15 @@ export interface OptionsHote {
   distancePrechargement: number;
   /** Délai avant de suspendre une région devenue lointaine (s). */
   delaiSuspension: number;
+  /** Délai avant de libérer le détail d'un nœud qui n'est plus voulu (s). */
+  delaiDechargement: number;
   profondeurGraphe: number;
+  /** Budget de téléversement GPU par image (octets) pour l'ajout étalé du détail. */
+  budgetTeleversement: number;
+  /** Budget de temps par image pour l'ajout du détail (ms). */
+  budgetAjoutMs: number;
+  /** Multiplie la portée des petits objets (herbe, fleurs…) ; 0 = portées du build. */
+  facteurPortee: number;
 }
 
 export const OPTIONS_DEFAUT: OptionsHote = {
@@ -38,7 +47,11 @@ export const OPTIONS_DEFAUT: OptionsHote = {
   tailleOmbre: 2048,
   distancePrechargement: 70,
   delaiSuspension: 4,
+  delaiDechargement: 6,
   profondeurGraphe: 3,
+  budgetTeleversement: 4 * 2 ** 20,
+  budgetAjoutMs: 4,
+  facteurPortee: 1,
 };
 
 type EtatChargement = 'non' | 'en-cours' | 'pret';
@@ -49,7 +62,13 @@ interface NoeudVivant {
   sol?: Sol;
   etatSol: EtatChargement;
   detail?: THREE.Object3D;
+  /** Détail en cours d'ajout ou ajouté (tuiles, portée, octets). */
+  tuiles?: Detail;
   etatDetail: EtatChargement;
+  /** Incrémenté à chaque déchargement : un chargement en vol d'une génération passée est abandonné. */
+  generation: number;
+  /** Dernier instant où le détail était voulu. */
+  derniereVoulu: number;
   lointain?: THREE.Object3D;
   etatLointain: EtatChargement;
   instances?: Instances;
@@ -59,7 +78,7 @@ interface NoeudVivant {
 
 export interface EvenementHote {
   temps: number;
-  type: 'passation' | 'worker-demarre' | 'worker-suspendu' | 'detail-pret' | 'detail-visible' | 'evenement' | 'commande-inconnue' | 'erreur';
+  type: 'passation' | 'worker-demarre' | 'worker-suspendu' | 'detail-pret' | 'detail-libere' | 'detail-visible' | 'evenement' | 'commande-inconnue' | 'erreur';
   noeud?: string;
   details?: unknown;
 }
@@ -90,7 +109,22 @@ export class Hote implements MondePhysique {
   readonly empreintesSuspension = new Map<string, string>();
   /** Contrôles faits à chaque image (critères du prototype). */
   readonly controles = { imagesDetailEtrangerVisible: 0, exemples: [] as string[] };
-  readonly chargements: { noeud: string; fichier: string; octets: number; telechargementMs: number; analyseMs: number; ajoutMs: number; temps: number }[] = [];
+  readonly chargements: {
+    noeud: string;
+    fichier: string;
+    octets: number;
+    telechargementMs: number;
+    analyseMs: number;
+    ajoutMs: number;
+    temps: number;
+    /** Ajout étalé : nombre d'images, plus long ajout sur une image (ms), octets GPU téléversés. */
+    images?: number;
+    ajoutMaxMs?: number;
+    octetsGpu?: number;
+    tempsFin?: number;
+  }[] = [];
+  /** Détails en cours d'ajout étalé, par ordre d'arrivée. */
+  private etalements: { nv: NoeudVivant; ordonne: boolean; images: number; ajoutMs: number; ajoutMaxMs: number; mesure: Hote['chargements'][number] }[] = [];
   private actions = new Map<string, Entrees['actions']>();
   private derniereVue = new Map<string, number>();
   courant: string;
@@ -120,7 +154,7 @@ export class Hote implements MondePhysique {
       groupe.name = n.id;
       groupe.visible = false;
       this.rendu.monde.add(groupe);
-      this.noeuds.set(n.id, { def: n, groupe, etatSol: 'non', etatDetail: 'non', etatLointain: 'non', historique: new Map() });
+      this.noeuds.set(n.id, { def: n, groupe, etatSol: 'non', etatDetail: 'non', generation: 0, derniereVoulu: 0, etatLointain: 'non', historique: new Map() });
     }
     this.courant = monde.depart.region;
     this.lumiere = lumierePourHeure(monde.heure, 0);
@@ -137,6 +171,7 @@ export class Hote implements MondePhysique {
     const n = this.noeuds.get(this.courant)!;
     await Promise.all([this.chargerSol(n), this.chargerDetail(n)]);
     for (const f of this.ajouts.splice(0)) f();
+    while (this.etalements.length) this.etaler(Infinity, Infinity);
     const p = depart.depart!;
     this.visiteur.placer(p.pos[0], n.sol!.hauteur(p.pos[0], p.pos[2]), p.pos[2], Math.atan2(-p.dir[0], -p.dir[2]));
     this.mettreAJourCamera();
@@ -181,12 +216,25 @@ export class Hote implements MondePhysique {
     this.streaming();
     const ajout = this.ajouts.shift();
     if (ajout) ajout();
+    this.etaler(this.options.budgetTeleversement, this.options.budgetAjoutMs);
     this.controler();
+    for (const nv of this.noeuds.values()) if (nv.tuiles && nv.detail?.visible && nv.groupe.visible) nv.tuiles.appliquerPortee(this.rendu.camera.position);
     for (const nv of this.noeuds.values()) nv.instances?.mettreAJour(this.temps);
     this.lumiere = this.champLumiere();
     this.rendu.appliquerLumiere(this.lumiere);
     this.mettreAJourCamera();
     this.rendu.dessiner();
+    const info = this.rendu.renderer.info;
+    this.mesures.echantillon({
+      t: this.temps,
+      dtMs,
+      triangles: info.render.triangles,
+      appels: info.render.calls,
+      gpuOctets: this.memoireGpu().total,
+      geometries: info.memory.geometries,
+      tasOctets: Mesures.tas(),
+      noeud: this.courant,
+    });
     this.surImage?.(this);
   }
 
@@ -365,8 +413,10 @@ export class Hote implements MondePhysique {
       const proche = v !== undefined && v.distance <= 2;
       if (proche && nv.etatSol === 'non') this.chargerSol(nv);
       if (proche && nv.etatLointain === 'non' && nv.def.type === 'region') this.chargerLointain(nv);
-      if (detailVoulu.has(id) && nv.etatDetail === 'non') this.chargerDetail(nv);
-      if (!proche && nv.etatDetail === 'pret' && !detailVoulu.has(id)) this.dechargerDetail(nv);
+      if (detailVoulu.has(id)) {
+        nv.derniereVoulu = this.temps;
+        if (nv.etatDetail === 'non') this.chargerDetail(nv);
+      } else if (nv.etatDetail !== 'non' && (!proche || this.temps - nv.derniereVoulu > this.options.delaiDechargement)) this.dechargerDetail(nv);
       // visibilité : détail si voulu visible et prêt, sinon lointain
       nv.groupe.visible = proche;
       const montrerDetail = detailVisible.has(id) && nv.etatDetail === 'pret';
@@ -414,7 +464,13 @@ export class Hote implements MondePhysique {
     nv.etatLointain = 'en-cours';
     const { scene: g, mesure } = await this.mesurer(nv, 'lointain.glb');
     this.rendu.materiaux.adopter(g);
-    g.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = false) : null));
+    let octets = 0;
+    g.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      (o as THREE.Mesh).castShadow = false;
+      octets += octetsGeometrie((o as THREE.Mesh).geometry);
+    });
+    g.userData.octets = octets;
     g.visible = false;
     this.ajouts.push(() => {
       const t0 = performance.now();
@@ -428,28 +484,83 @@ export class Hote implements MondePhysique {
 
   private async chargerDetail(nv: NoeudVivant) {
     nv.etatDetail = 'en-cours';
+    const generation = nv.generation;
     const { scene: g, mesure } = await this.mesurer(nv, 'detail.glb');
+    if (nv.generation !== generation) return void liberer(g);
     this.rendu.materiaux.adopter(g);
+    const t0 = performance.now();
+    const d = new Detail(g);
+    if (this.options.facteurPortee !== 1) for (const m of d.morceaux) if (m.portee !== undefined) m.portee *= this.options.facteurPortee;
     g.visible = false;
-    this.ajouts.push(() => {
-      if (nv.etatDetail !== 'en-cours') return;
-      const t0 = performance.now();
-      nv.groupe.add(g);
-      this.rendu.chaufferObjet(g);
-      nv.detail = g;
-      nv.instances = new Instances(g, this.rendu.materiaux.get('balise'), this.rendu.materiaux.halo);
-      for (const { c, temps } of nv.historique.values()) nv.instances.appliquer(c, temps);
-      nv.etatDetail = 'pret';
-      this.chargements.push({ ...mesure, ajoutMs: performance.now() - t0 });
-      this.journaliser({ type: 'detail-pret', noeud: nv.def.id });
-    });
+    nv.groupe.add(g);
+    nv.tuiles = d;
+    const m = { ...mesure, analyseMs: mesure.analyseMs + performance.now() - t0, octetsGpu: d.octets };
+    this.etalements.push({ nv, ordonne: false, images: 0, ajoutMs: 0, ajoutMaxMs: 0, mesure: m });
+  }
+
+  /**
+   * Ajout étalé du détail : quelques tuiles par image, téléversées sans être dessinées.
+   * Le nœud courant passe en premier ; les tuiles proches du visiteur d'abord.
+   */
+  private etaler(budgetOctets: number, budgetMs: number) {
+    if (!this.etalements.length) return;
+    this.etalements.sort((a, b) => (this.placements.get(a.nv.def.id)?.distance ?? 9) - (this.placements.get(b.nv.def.id)?.distance ?? 9));
+    const e = this.etalements[0];
+    const { nv } = e;
+    const d = nv.tuiles!;
+    const t0 = performance.now();
+    if (!e.ordonne) {
+      const pl = this.placements.get(nv.def.id);
+      const ici = pl ? appliquer(inverser(pl.placement), [this.visiteur.x, 0, this.visiteur.z]) : null;
+      d.ordonner(ici ? [ici[0], ici[2]] : null);
+      e.ordonne = true;
+    }
+    // morceau par morceau : le temps compté inclut le téléversement réel
+    let octets = 0;
+    do {
+      const { objets, octets: o } = d.ajouterSuivants(0, 0);
+      this.rendu.televerser(objets);
+      octets += o;
+    } while (!d.complet && octets < budgetOctets && performance.now() - t0 < budgetMs);
+    const dt = performance.now() - t0;
+    e.images++;
+    e.ajoutMs += dt;
+    e.ajoutMaxMs = Math.max(e.ajoutMaxMs, dt);
+    if (!d.complet) return;
+    this.etalements.shift();
+    nv.detail = d.racine;
+    nv.instances = new Instances(d.racine, this.rendu.materiaux.get('balise'), this.rendu.materiaux.halo);
+    for (const { c, temps } of nv.historique.values()) nv.instances.appliquer(c, temps);
+    nv.etatDetail = 'pret';
+    this.chargements.push({ ...e.mesure, ajoutMs: e.ajoutMs, images: e.images, ajoutMaxMs: e.ajoutMaxMs, tempsFin: this.temps });
+    this.journaliser({ type: 'detail-pret', noeud: nv.def.id, details: { images: e.images, octetsGpu: d.octets, triangles: d.triangles } });
   }
 
   private dechargerDetail(nv: NoeudVivant) {
+    nv.generation++;
+    if (nv.etatDetail === 'pret') this.journaliser({ type: 'detail-libere', noeud: nv.def.id, details: { octetsGpu: nv.tuiles?.octets ?? 0 } });
+    this.etalements = this.etalements.filter((e) => e.nv !== nv);
+    if (nv.tuiles) {
+      for (const m of nv.tuiles.morceaux) liberer(m.objet);
+      liberer(nv.tuiles.racine);
+    }
     if (nv.detail) liberer(nv.detail);
     nv.detail = undefined;
+    nv.tuiles = undefined;
     nv.instances = undefined;
     nv.etatDetail = 'non';
+  }
+
+  /** Octets GPU de géométrie résidents (détails ajoutés ou en cours, lointains). */
+  memoireGpu(): { total: number; parNoeud: Record<string, number> } {
+    const parNoeud: Record<string, number> = {};
+    let total = 0;
+    for (const [id, nv] of this.noeuds) {
+      const n = (nv.tuiles?.octets ?? 0) + ((nv.lointain?.userData.octets as number) ?? 0);
+      if (n) parNoeud[id] = n;
+      total += n;
+    }
+    return { total, parNoeud };
   }
 
   // -------------------------------------------------------------------- régions

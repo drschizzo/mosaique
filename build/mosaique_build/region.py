@@ -228,6 +228,9 @@ def construire_region(dossier: Path, cache: Path, journal=print) -> tuple[dict, 
     budget = manifeste["emprise"]["budget"]["triangles"]
     if ex.triangles > budget:
         raise ErreurContrat(f"région {rid} : {ex.triangles} triangles pour un budget de {budget}")
+    memoire_mo = ex.octets_gpu / 2**20
+    if memoire_mo > manifeste["emprise"]["budget"]["memoireMo"]:
+        raise ErreurContrat(f"région {rid} : {memoire_mo:.1f} Mo de géométrie GPU pour un budget mémoire de {manifeste['emprise']['budget']['memoireMo']} Mo")
     loin, tri_loin = lointain(stage, racine)
 
     f = rep / "fichiers"
@@ -264,7 +267,8 @@ def construire_region(dossier: Path, cache: Path, journal=print) -> tuple[dict, 
         "chemins": ex.chemins,
         "interactifs": ex.interactifs,
         "instances": ex.instances,
-        "triangles": {"detail": ex.triangles, "lointain": tri_loin, "budget": budget},
+        "triangles": {"detail": ex.triangles, "uniques": ex.triangles_uniques, "lointain": tri_loin, "budget": budget},
+        "charge": {"instances": ex.nb_instances, "tuiles": ex.nb_tuiles, "gpuOctets": ex.octets_gpu},
         "praticable": round(praticable, 3),
         "fichiers": {n: {"chemin": n, "sha256": sha256((f / n).read_bytes()), "octets": (f / n).stat().st_size} for n in ("detail.glb", "lointain.glb", "sol.bin", "comportement.js")},
     }

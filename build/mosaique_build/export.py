@@ -40,11 +40,14 @@ def maillage_de(prim) -> Maillage | None:
         pts = np.array(mesh.GetPointsAttr().Get(), dtype=np.float64)
         counts = np.array(mesh.GetFaceVertexCountsAttr().Get())
         idx = np.array(mesh.GetFaceVertexIndicesAttr().Get())
-        faces, k = [], 0
-        for c in counts:  # triangulation en éventail
-            for j in range(1, c - 1):
-                faces.append((idx[k], idx[k + j], idx[k + j + 1]))
-            k += c
+        if len(counts) and (counts == 3).all():
+            faces = idx
+        else:
+            faces, k = [], 0
+            for c in counts:  # triangulation en éventail
+                for j in range(1, c - 1):
+                    faces.append((idx[k], idx[k + j], idx[k + j + 1]))
+                k += c
         pv = UsdGeom.PrimvarsAPI(mesh).GetPrimvar("displayColor")
         cols = np.array(pv.Get(), dtype=np.float64) if pv and pv.HasAuthoredValue() else None
         if cols is None or len(cols) != len(pts):
@@ -76,6 +79,42 @@ def _appliquer(m: Maillage, M: Gf.Matrix4d) -> Maillage:
     return r
 
 
+def cle_tuile(x, z, taille: float):
+    return np.floor(np.asarray(x) / taille).astype(np.int64), np.floor(np.asarray(z) / taille).astype(np.int64)
+
+
+def decouper(m: Maillage, taille: float):
+    """Répartit les triangles d'un maillage en tuiles carrées (par centre de triangle). Ordre stable."""
+    if not len(m.faces):
+        return {}
+    cent = m.points[m.faces].mean(axis=1)
+    ki, kj = cle_tuile(cent[:, 0], cent[:, 2], taille)
+    ordre = np.lexsort((kj, ki))
+    ki, kj = ki[ordre], kj[ordre]
+    coupures = np.flatnonzero((np.diff(ki) != 0) | (np.diff(kj) != 0)) + 1
+    res = {}
+    for groupe in np.split(ordre, coupures):
+        f = m.faces[groupe]
+        uniq, inv = np.unique(f, return_inverse=True)
+        cle = (int(np.floor(cent[groupe[0], 0] / taille)), int(np.floor(cent[groupe[0], 2] / taille)))
+        res[cle] = Maillage(m.points[uniq], inv.reshape(-1, 3), m.couleurs[uniq])
+    return res
+
+
+def _sphere_xz(points_xz, marge: float = 0.0):
+    lo, hi = points_xz.min(axis=0), points_xz.max(axis=0)
+    centre = (lo + hi) / 2
+    return [round(float(centre[0]), 2), round(float(centre[1]), 2)], round(float(np.linalg.norm(hi - lo) / 2 + marge), 2)
+
+
+def octets_maillage(nb_sommets: int, nb_triangles: int) -> int:
+    """Mémoire GPU d'un maillage tel que livré : position f32×3, couleur u16×4, indices u16/u32."""
+    return nb_sommets * (12 + 8) + nb_triangles * 3 * (4 if nb_sommets > 65535 else 2)
+
+
+OCTETS_INSTANCE = 64 + 12  # matrice 4×4 f32 et couleur f32×3 côté three.js
+
+
 def _trs(M: Gf.Matrix4d):
     t = Gf.Transform(M)
     q = t.GetRotation().GetQuat()
@@ -93,8 +132,14 @@ def _est_rendu(prim) -> bool:
 class Exporteur:
     """Parcourt le sous-arbre `racine` d'un stage composé et en tire tout ce que le host doit savoir."""
 
-    def __init__(self, stage: Usd.Stage, racine: str):
+    def __init__(self, stage: Usd.Stage, racine: str, tuile: float | None = 32.0):
         self.stage = stage
+        self.tuile = tuile
+        self.octets_gpu = 0
+        self.triangles_uniques = 0
+        self.nb_instances = 0
+        self.nb_tuiles = 0
+        self._meshes_protos: dict[tuple[str, int], tuple[int, float]] = {}
         self.racine = stage.GetPrimAtPath(racine)
         self.cache = UsdGeom.XformCache()
         self.M0inv = self.cache.GetLocalToWorldTransform(self.racine).GetInverse()
@@ -112,11 +157,11 @@ class Exporteur:
 
     def detail(self) -> bytes:
         glb = Glb()
-        enfants = self._noeud(glb, self.racine, Gf.Matrix4d(1), "statique")
+        enfants = self._noeud(glb, self.racine, Gf.Matrix4d(1), "statique", tuiler=self.tuile is not None)
         glb.racines.extend(enfants)
         return glb.octets()
 
-    def _noeud(self, glb: Glb, prim, M_parent_inv: Gf.Matrix4d, nom: str) -> list[int]:
+    def _noeud(self, glb: Glb, prim, M_parent_inv: Gf.Matrix4d, nom: str, tuiler: bool = False) -> list[int]:
         """Exporte les géométries de `prim` (hors sous-instances) ; renvoie les nodes glTF créés."""
         par_mat: dict[str, list[Maillage]] = defaultdict(list)
         noeuds: list[int] = []
@@ -130,7 +175,7 @@ class Exporteur:
                 it.PruneChildren()
                 continue
             if p.IsA(UsdGeom.PointInstancer):
-                noeuds.extend(self._instancier(glb, UsdGeom.PointInstancer(p)))
+                noeuds.extend(self._instancier(glb, UsdGeom.PointInstancer(p), tuiler))
                 it.PruneChildren()
                 continue
             if p.GetTypeName() == "MosaiqueSeuil":
@@ -150,15 +195,35 @@ class Exporteur:
             m = maillage_de(p)
             if m is not None:
                 par_mat[_materiau(p)].append(_appliquer(m, self.monde(p) * M_parent_inv))
-        prims = []
-        for mat in sorted(par_mat):
-            f = Maillage.fusionner(par_mat[mat])
+        fusion = {mat: Maillage.fusionner(par_mat[mat]) for mat in sorted(par_mat)}
+        for f in fusion.values():
             self.triangles += f.nb_triangles
-            prims.append((np.round(f.points, 3), f.faces, f.couleurs, mat))
-        mesh = glb.mesh(nom, prims)
-        if mesh >= 0:
-            noeuds.insert(0, glb.node(nom, mesh))
-        return noeuds
+            self.triangles_uniques += f.nb_triangles
+        if not tuiler:
+            prims = [(np.round(f.points, 3), f.faces, f.couleurs, mat) for mat, f in fusion.items()]
+            for f in fusion.values():
+                self.octets_gpu += octets_maillage(len(f.points), f.nb_triangles)
+            mesh = glb.mesh(nom, prims)
+            if mesh >= 0:
+                noeuds.insert(0, glb.node(nom, mesh))
+            return noeuds
+        # géométrie statique découpée en tuiles : chargement étalé, culling fin
+        par_tuile: dict[tuple[int, int], list] = defaultdict(list)
+        for mat, f in fusion.items():
+            for cle, morceau in decouper(f, self.tuile).items():
+                par_tuile[cle].append((mat, morceau))
+        statiques = []
+        for (i, j) in sorted(par_tuile):
+            morceaux = par_tuile[(i, j)]
+            prims = [(np.round(m.points, 3), m.faces, m.couleurs, mat) for mat, m in morceaux]
+            for _, m in morceaux:
+                self.octets_gpu += octets_maillage(len(m.points), m.nb_triangles)
+            tous = np.concatenate([m.points for _, m in morceaux])
+            centre, rayon = _sphere_xz(tous[:, [0, 2]])
+            mesh = glb.mesh(f"{nom}_{i}_{j}", prims)
+            statiques.append(glb.node(f"{nom}_{i}_{j}", mesh, extras={"mosaique": {"tuile": {"cle": [i, j], "centre": centre, "rayon": rayon}}}))
+            self.nb_tuiles += 1
+        return statiques + noeuds
 
     def _instance(self, glb: Glb, p) -> int:
         ident = str(p.GetAttribute("mosaique:instance:id").Get() or p.GetName())
@@ -172,7 +237,7 @@ class Exporteur:
         enfants = self._noeud(glb, p, Mw.GetInverse(), f"{ident}#geo")
         return glb.node(ident.replace("/", "_"), -1, t, r, s, enfants, extras={"mosaique": {"instance": ident}})
 
-    def _instancier(self, glb: Glb, inst: UsdGeom.PointInstancer) -> list[int]:
+    def _instancier(self, glb: Glb, inst: UsdGeom.PointInstancer, tuiler: bool = False) -> list[int]:
         protos = inst.GetPrototypesRel().GetTargets()
         idx = np.array(inst.GetProtoIndicesAttr().Get())
         pos = np.array(inst.GetPositionsAttr().Get(), dtype=np.float64)
@@ -181,6 +246,10 @@ class Exporteur:
         ech = np.array(inst.GetScalesAttr().Get(), dtype=np.float64)
         pv = UsdGeom.PrimvarsAPI(inst).GetPrimvar("mosaique:teinte")
         teinte = np.array(pv.Get(), dtype=np.float64) if pv and pv.HasAuthoredValue() else None
+        a = inst.GetPrim().GetAttribute("mosaique:portee")
+        portee = round(float(a.Get()), 1) if a and a.HasAuthoredValue() else None
+        a = inst.GetPrim().GetAttribute("mosaique:ombre")
+        ombre = bool(a.Get()) if a and a.HasAuthoredValue() else True
         Mi = self.monde(inst.GetPrim())
         if not Gf.IsClose(Mi, Gf.Matrix4d(1), 1e-9):
             raise ValueError(f"{inst.GetPath()} : un PointInstancer doit être à l'identité dans le moteur 0.1")
@@ -203,10 +272,39 @@ class Exporteur:
                 m = maillage_de(p)
                 if m is not None:
                     parts.append((_appliquer(m, self.monde(p) * Mproto_inv), _materiau(p)))
+            n_inst = int(sel.sum())
+            self.nb_instances += n_inst
             for j, (m, mat) in enumerate(parts):
-                self.triangles += m.nb_triangles * int(sel.sum())
-                mesh = glb.mesh(f"{proto.GetName()}#{mat}", [(np.round(m.points, 4), m.faces, m.couleurs, mat)])
-                noeuds.append(glb.node(f"{inst.GetPrim().GetName()}_{proto.GetName()}_{j}", mesh, instances=(pos[sel], rot[sel], ech[sel], teinte[sel] if teinte is not None else None)))
+                self.triangles += m.nb_triangles * n_inst
+                cle_mesh = (str(chemin), j)
+                if cle_mesh not in self._meshes_protos:
+                    mesh = glb.mesh(f"{proto.GetName()}#{mat}", [(np.round(m.points, 4), m.faces, m.couleurs, mat)])
+                    rayon_proto = float(np.linalg.norm(m.points[:, [0, 2]], axis=1).max()) if len(m.points) else 0.0
+                    self._meshes_protos[cle_mesh] = (mesh, rayon_proto)
+                    self.triangles_uniques += m.nb_triangles
+                    self.octets_gpu += octets_maillage(len(m.points), m.nb_triangles)
+                mesh, rayon_proto = self._meshes_protos[cle_mesh]
+                base = f"{inst.GetPrim().GetName()}_{proto.GetName()}_{j}"
+                extras = {"portee": portee, "ombre": ombre}
+                if not tuiler:
+                    self.octets_gpu += OCTETS_INSTANCE * n_inst
+                    noeuds.append(glb.node(base, mesh, instances=(pos[sel], rot[sel], ech[sel], teinte[sel] if teinte is not None else None), extras={"mosaique": extras}))
+                    continue
+                psel, rsel, esel = pos[sel], rot[sel], ech[sel]
+                tsel = teinte[sel] if teinte is not None else None
+                ki, kj = cle_tuile(psel[:, 0], psel[:, 2], self.tuile)
+                for (i, k) in sorted(set(zip(ki.tolist(), kj.tolist()))):
+                    t = (ki == i) & (kj == k)
+                    centre, rayon = _sphere_xz(psel[t][:, [0, 2]], rayon_proto * float(esel[t].max()))
+                    self.octets_gpu += OCTETS_INSTANCE * int(t.sum())
+                    noeuds.append(
+                        glb.node(
+                            f"{base}_{i}_{k}",
+                            mesh,
+                            instances=(psel[t], rsel[t], esel[t], tsel[t] if tsel is not None else None),
+                            extras={"mosaique": extras | {"tuile": {"cle": [i, k], "centre": centre, "rayon": rayon}}},
+                        )
+                    )
         return noeuds
 
     # ------------------------------------------------------------- métadonnées
@@ -263,7 +361,7 @@ class Exporteur:
 # ----------------------------------------------------------------- lointain
 
 
-def lointain(stage: Usd.Stage, racine: str, pas_terrain: int = 6, fraction_instances: float = 0.5) -> tuple[bytes, int]:
+def lointain(stage: Usd.Stage, racine: str, pas_terrain_m: float = 6.0, fraction_instances: float = 0.5) -> tuple[bytes, int]:
     """Version très allégée du nœud vue de l'extérieur : terrain sous-échantillonné, silhouettes."""
     ex = Exporteur(stage, racine)
     morceaux: dict[str, list[Maillage]] = defaultdict(list)
@@ -272,6 +370,7 @@ def lointain(stage: Usd.Stage, racine: str, pas_terrain: int = 6, fraction_insta
             o = p.GetAttribute("mosaique:grille:origine").Get()
             nx, nz = p.GetAttribute("mosaique:grille:dims").Get()
             pas = float(p.GetAttribute("mosaique:grille:pas").Get())
+            pas_terrain = max(1, int(round(pas_terrain_m / pas)))
             h = np.array(p.GetAttribute("mosaique:grille:hauteurs").Get(), dtype=np.float64).reshape(nz, nx)
             cols = np.array(UsdGeom.PrimvarsAPI(p).GetPrimvar("displayColor").Get(), dtype=np.float64)
             cols = cols.reshape(nz, nx, 3) if len(cols) == nx * nz else np.full((nz, nx, 3), 0.5)

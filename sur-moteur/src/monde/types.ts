@@ -35,7 +35,8 @@ export interface NoeudMonde {
   interactifs: Interactif[];
   instances: { id: string; position: Vec3 }[];
   fichiers: Record<string, Fichier>;
-  triangles: { detail: number; lointain: number; budget?: number };
+  triangles: { detail: number; lointain: number; uniques?: number; budget?: number };
+  charge?: { instances: number; tuiles: number; gpuOctets: number };
   // régions
   manifeste?: {
     id: string;

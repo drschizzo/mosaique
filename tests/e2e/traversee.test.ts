@@ -35,12 +35,12 @@ beforeAll(async () => {
   page.on('pageerror', (e) => erreurs.push(e.message));
   const url = serveur.resolvedUrls!.local[0];
   await page.goto(`${url}?auto&pilote=traversee&vitesse=2`);
-  await page.waitForFunction(() => (window as any).mosaique?.resultat, null, { timeout: 12 * 60_000, polling: 1000 });
+  await page.waitForFunction(() => (window as any).mosaique?.resultat, null, { timeout: 28 * 60_000, polling: 1000 });
   res = await page.evaluate(() => (window as any).mosaique.resultat);
   res.erreursPage = erreurs;
   mkdirSync(RESULTATS, { recursive: true });
   writeFileSync(resolve(RESULTATS, 'traversee.json'), JSON.stringify(res, null, 1));
-}, 15 * 60_000);
+}, 30 * 60_000);
 
 afterAll(async () => {
   await navigateur?.close();
@@ -93,8 +93,55 @@ describe('traversée A → B → A', () => {
   it('rapporte la fluidité (référence : 60 i/s, aucune image > 50 ms sur la machine cible)', () => {
     const b = res.bilan;
     console.log(`[mesure] ${res.gpu} · ${b.images} images · ${b.fpsMoyen.toFixed(1)} i/s · max ${b.imageMaxMs.toFixed(0)} ms · p99 ${b.p99Ms.toFixed(0)} ms`);
-    for (const c of res.chargements) console.log(`[chargement] ${c.noeud}/${c.fichier} ${(c.octets / 1e6).toFixed(2)} Mo · analyse ${c.analyseMs.toFixed(0)} ms · ajout+chauffe ${c.ajoutMs.toFixed(0)} ms`);
+    for (const c of res.chargements)
+      console.log(`[chargement] ${c.noeud}/${c.fichier} ${(c.octets / 1e6).toFixed(2)} Mo · analyse ${c.analyseMs.toFixed(0)} ms · ajout ${c.ajoutMs.toFixed(0)} ms${c.images ? ` en ${c.images} images (max ${c.ajoutMaxMs.toFixed(1)} ms/image) · ${(c.octetsGpu / 2 ** 20).toFixed(1)} Mo GPU` : ''}`);
+    for (const t of b.transitions) console.log(`[transition] ${t.temps.toFixed(1)} s ${t.nom} ${t.noeud ?? ''} : max ${t.imageMaxMs.toFixed(0)} ms · ${(t.trianglesMax / 1e6).toFixed(2)} M tri · ${t.gpuMoMax.toFixed(1)} Mo`);
     expect(b.images).toBeGreaterThan(100);
+  });
+});
+
+describe('charge : un test significatif pour la mémoire et le GPU', () => {
+  it('les deux régions sont lourdes (le test ne passe pas sur des décors vides)', () => {
+    const n = res.chargesNoeuds;
+    for (const id of ['foret', 'canyon']) {
+      expect(n[id].triangles.detail).toBeGreaterThan(2_500_000); // instances comprises
+      expect(n[id].triangles.uniques).toBeGreaterThan(350_000);
+      expect(n[id].charge.gpuOctets).toBeGreaterThan(8 * 2 ** 20);
+      expect(n[id].charge.instances).toBeGreaterThan(20_000);
+    }
+    // ce qui a réellement été dessiné : plus d'un million de triangles par image au pic
+    expect(res.bilan.charge.trianglesMax).toBeGreaterThan(1_000_000);
+    // pendant la passation forêt → marche → canyon, les deux régions sont en mémoire en même temps
+    const entreeB = res.bilan.transitions.find((t: any) => t.nom === 'passation' && t.noeud === 'canyon');
+    expect(entreeB.gpuMoMax).toBeGreaterThan(18);
+    console.log(`[charge] pic ${(res.bilan.charge.trianglesMax / 1e6).toFixed(2)} M triangles · ${res.bilan.charge.appelsMax} appels · ${res.bilan.charge.gpuMoMax.toFixed(1)} Mo GPU · tas ${res.bilan.charge.tasMoMax?.toFixed(0)} Mo`);
+  });
+
+  it('étale l’ajout du détail sur plusieurs images, sous budget', () => {
+    const d = res.chargements.filter((c: any) => c.fichier === 'detail.glb' && c.noeud === 'canyon');
+    expect(d.length).toBeGreaterThan(0);
+    for (const c of d) {
+      expect(c.images).toBeGreaterThan(3);
+      // budget par image : 6 Mo ; un seul morceau peut le dépasser, jamais de beaucoup
+      expect(c.octetsGpu / c.images).toBeLessThan(6 * 2 ** 20);
+    }
+  });
+
+  it('libère la mémoire en quittant une région : pas de fuite après A → B → A', () => {
+    const fin = res.memoireFin.parNoeud;
+    // revenu en forêt : le détail du canyon a été libéré, il ne reste que son lointain
+    expect(res.evenements.some((e: any) => e.type === 'detail-libere' && e.noeud === 'canyon')).toBe(true);
+    expect(fin.canyon ?? 0).toBeLessThan(2 ** 20);
+    // géométries vivantes et mémoire GPU reviennent au niveau d'avant le préchargement de B
+    // (même ensemble chargé : détail de A, de la marche et de la terra, lointains)
+    const avantB = premier('worker-demarre', 'canyon').temps;
+    const ref = res.bilan.serie.filter((x: any) => x.t < avantB - 0.5).at(-1);
+    const c = res.bilan.charge;
+    const derniere = res.bilan.serie.at(-1);
+    console.log(`[mémoire] avant B : ${ref.geometries} géométries, ${ref.gpuMo.toFixed(1)} Mo · pic ${c.geometriesMax}, ${c.gpuMoMax.toFixed(1)} Mo · fin : ${derniere.geometries}, ${derniere.gpuMo.toFixed(1)} Mo`);
+    expect(derniere.geometries).toBeLessThanOrEqual(ref.geometries + 2);
+    expect(derniere.gpuMo).toBeLessThanOrEqual(ref.gpuMo + 0.5);
+    expect(c.gpuMoMax).toBeGreaterThan(ref.gpuMo + 8);
   });
 });
 
