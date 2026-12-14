@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosaique.example/schemas/seuil-0.1.json",
+  "title": "Seuil de bordure (protocole 0.1)",
+  "description": "Point d'attache d'une marche, déclaré par l'auteur d'une région. C'est une API publique : supprimer un seuil ou changer son genre impose une version majeure.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "genre", "pose", "profil", "sol", "lumiere", "echelle"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "genre": { "enum": ["sentier", "route", "riviere", "porte", "couloir", "ciel", "eau"] },
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pos", "dir", "largeur"],
+      "properties": {
+        "pos": { "$ref": "#/$defs/vec3", "description": "Position au sol, au milieu du seuil, dans le repère de la région (mètres, Y vers le haut)." },
+        "dir": { "$ref": "#/$defs/vec3", "description": "Direction horizontale sortante (Y = 0, norme 1)." },
+        "largeur": { "type": "number", "exclusiveMinimum": 0, "maximum": 50, "description": "Largeur praticable en mètres." }
+      }
+    },
+    "profil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pas", "hauteurs"],
+      "description": "Coupe du terrain au droit du seuil, de gauche à droite en regardant vers l'extérieur, relative à pose.pos[1]. La région doit la respecter sur sa bordure ; la marche la reprend.",
+      "properties": {
+        "pas": { "type": "number", "exclusiveMinimum": 0 },
+        "hauteurs": { "type": "array", "minItems": 3, "maxItems": 257, "items": { "type": "number" } }
+      }
+    },
+    "sol": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "vegetation": { "type": "array", "items": { "type": "string" } },
+    "lumiere": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heure"],
+      "properties": {
+        "heure": { "enum": ["subie", "imposee"] },
+        "valeur": { "type": "number", "minimum": 0, "maximum": 24, "description": "Heure imposée (0–24), si heure = imposee." },
+        "palette": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" } }
+      }
+    },
+    "echelle": { "type": "number", "exclusiveMinimum": 0 },
+    "epoque": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "lointain": { "type": "string", "description": "Asset de lointain imposé (facultatif : sinon produit par le build)." }
+  },
+  "$defs": {
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+  }
+}

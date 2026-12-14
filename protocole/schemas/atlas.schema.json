@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosaique.example/schemas/atlas-0.1.json",
+  "title": "Atlas (v0) : régions et liaisons entre seuils",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "regions", "liaisons", "depart", "monde"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "version": { "type": "string" },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "chemin"],
+        "properties": { "id": { "type": "string" }, "chemin": { "type": "string", "description": "Dossier de la région, relatif à l'atlas." } }
+      }
+    },
+    "liaisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "a", "b"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "a": { "$ref": "#/$defs/bout" },
+          "b": { "$ref": "#/$defs/bout" },
+          "archetype": { "enum": ["auto", "interpolation", "element-naturel", "architectural", "zoom"] },
+          "longueur": { "type": "number", "minimum": 40, "maximum": 600 },
+          "graine": { "type": "integer" }
+        }
+      }
+    },
+    "depart": { "type": "object", "required": ["region"], "properties": { "region": { "type": "string" } }, "additionalProperties": false },
+    "monde": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heure", "graine"],
+      "properties": {
+        "heure": { "type": "number", "minimum": 0, "maximum": 24 },
+        "graine": { "type": "integer" },
+        "tickHz": { "type": "integer", "minimum": 10, "maximum": 120 }
+      }
+    }
+  },
+  "$defs": {
+    "bout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["region", "seuil"],
+      "properties": { "region": { "type": "string" }, "seuil": { "type": "string" } }
+    }
+  }
+}

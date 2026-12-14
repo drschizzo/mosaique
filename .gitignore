@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+dist/
+build/.cache/
+sur-moteur/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/resultats/

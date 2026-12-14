@@ -1,0 +1,10 @@
+{
+  "name": "@mosaique/moteur",
+  "version": "0.1.0",
+  "description": "Moteur d'écriture des régions : helpers de comportement (JS) et primitives de génération (Python, moteur/py).",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@mosaique/protocole": "0.1.0" }
+}

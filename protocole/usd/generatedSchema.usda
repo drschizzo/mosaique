@@ -1,0 +1,39 @@
+#usda 1.0
+(
+    "Schémas codeless de Mosaïque, protocole 0.1. Enregistrés via PXR_PLUGINPATH_NAME=protocole/usd."
+)
+
+class MosaiqueSeuil "MosaiqueSeuil" (
+    doc = """Seuil de bordure d'une région : point d'attache d'une marche.
+    Sa position est celle du prim (translate) ; il regarde vers l'extérieur
+    de la région selon mosaique:dir. Le descripteur complet est dans le manifeste."""
+)
+{
+    string mosaique:id = "" (doc = "Identifiant du seuil, identique à celui du manifeste.")
+    token mosaique:genre = "sentier" (
+        allowedTokens = ["sentier", "route", "riviere", "porte", "couloir", "ciel", "eau"]
+        doc = "Genre du seuil : détermine les raccords compatibles."
+    )
+    double mosaique:largeur = 3 (doc = "Largeur praticable, en mètres.")
+    vector3d mosaique:dir = (0, 0, -1) (doc = "Direction horizontale sortante.")
+    uniform token[] xformOpOrder
+    token visibility = "inherited" (allowedTokens = ["inherited", "invisible"])
+    uniform token purpose = "default" (allowedTokens = ["default", "render", "proxy", "guide"])
+    rel proxyPrim
+}
+
+class "MosaiqueInteractifAPI" (
+    doc = "Instance que le visiteur peut utiliser : la région reçoit l'action dans les entrées du tick."
+)
+{
+    token mosaique:interactif:action = "utiliser"
+    double mosaique:interactif:portee = 3 (doc = "Distance maximale d'utilisation, en mètres.")
+    string mosaique:interactif:libelle = "" (doc = "Texte affiché au visiteur.")
+}
+
+class "MosaiqueInstanceAPI" (
+    doc = "Instance déclarée, adressable par les commandes de la région (définir, animer, masquer)."
+)
+{
+    string mosaique:instance:id = "" (doc = "Identifiant stable, relatif à la région.")
+}
