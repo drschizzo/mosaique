@@ -357,15 +357,17 @@ Les deux régions sont écrites à la main, dans deux dossiers qui ne se voient 
 
 ### Livrables
 
-- [ ] Monorepo : `protocole/`, `moteur/`, `sur-moteur/`, `build/`, `regions/foret/`, `regions/canyon/`, `atlas/proto.json`
-- [ ] Spécification du protocole 0.1 et schéma du manifeste v0, y compris le seuil de bordure
-- [ ] Région A et région B
-- [ ] Générateur de marche v0 (archétype « élément naturel ») et terra incognita
-- [ ] Client sur-moteur : visiteur, streaming, Workers, passation, champ de lumière, bus d'événements
-- [ ] Tests automatiques : traversée scriptée A → B → A, rejeu déterministe, budgets
-- [ ] Une page de démo et une courte vidéo de la traversée
+- [x] Monorepo : `protocole/`, `moteur/`, `sur-moteur/`, `build/`, `regions/foret/`, `regions/canyon/`, `atlas/proto.json`
+- [x] Spécification du protocole 0.1 et schéma du manifeste v0, y compris le seuil de bordure
+- [x] Région A et région B
+- [x] Générateur de marche v0 (archétype « élément naturel ») et terra incognita
+- [x] Client sur-moteur : visiteur, streaming, Workers, passation, champ de lumière, bus d'événements
+- [x] Tests automatiques : traversée scriptée A → B → A, rejeu déterministe, budgets
+- [x] Une page de démo et une courte vidéo de la traversée
 
 ### Critères de réussite
+
+État détaillé, mesures et commandes : [prototype-1.md](prototype-1.md).
 
 - Aller-retour A → B → A sans écran de chargement ni gel perceptible. Seuil proposé à valider sur ta machine de référence : 60 images/s en moyenne, aucune image au-delà de 50 ms pendant la traversée.
 - Le Worker de B a démarré avant que le visiteur atteigne son seuil.
