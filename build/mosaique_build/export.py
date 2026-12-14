@@ -285,7 +285,8 @@ def lointain(stage: Usd.Stage, racine: str, pas_terrain: int = 6, fraction_insta
             t.h = h[np.ix_(iz, ix)] - 0.3  # légèrement sous le détail
             masque = None
             # garder la forme réelle (marches : bande seulement) en reprenant le masque du détail
-            if len(UsdGeom.Mesh(p).GetFaceVertexCountsAttr().Get()) < 2 * (nx - 1) * (nz - 1):
+            idx_tri = np.array(UsdGeom.Mesh(p).GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+            if int((idx_tri < nx * nz).all(axis=1).sum()) < 2 * (nx - 1) * (nz - 1):
                 masque = _masque_cellules(p, nx, nz, ix, iz)
             m = t.maillage(cols[np.ix_(iz, ix)].reshape(-1, 3), masque)
             morceaux["sol"].append(_appliquer(m, ex.monde(p)))
@@ -326,6 +327,7 @@ def lointain(stage: Usd.Stage, racine: str, pas_terrain: int = 6, fraction_insta
 def _masque_cellules(p, nx, nz, ix, iz):
     """Cellules grossières dont tous les coins appartiennent à une cellule rendue du détail."""
     idx = np.array(UsdGeom.Mesh(p).GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+    idx = idx[(idx < nx * nz).all(axis=1)]  # sans les jupes
     present = np.zeros(nx * nz, dtype=bool)
     present[idx.ravel()] = True
     present = present.reshape(nz, nx)

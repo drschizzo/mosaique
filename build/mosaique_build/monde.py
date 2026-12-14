@@ -78,7 +78,7 @@ def construire_monde(chemin_atlas: Path, sortie: Path, cache: Path, journal=prin
     if construire_marche:
         for l in atlas["liaisons"]:
             a, b = l["a"], l["b"]
-            noeud, rep, neuf = construire_marche(l, noeuds[a["region"]]["ports"][a["seuil"]], noeuds[b["region"]]["ports"][b["seuil"]], cache, journal)
+            noeud, rep, neuf = construire_marche(l, noeuds[a["region"]]["ports"][a["seuil"]], noeuds[b["region"]]["ports"][b["seuil"]], cache, journal, atlas["monde"]["heure"])
             noeuds[noeud["id"]], reps[noeud["id"]] = noeud, rep
             aretes.append({"a": {"noeud": a["region"], "port": a["seuil"]}, "b": {"noeud": noeud["id"], "port": "a"}})
             aretes.append({"a": {"noeud": noeud["id"], "port": "b"}, "b": {"noeud": b["region"], "port": b["seuil"]}})
@@ -92,6 +92,7 @@ def construire_monde(chemin_atlas: Path, sortie: Path, cache: Path, journal=prin
                 aretes.append({"a": {"noeud": rid, "port": s["id"]}, "b": {"noeud": noeud["id"], "port": "a"}})
                 rapport["noeuds"].append({"id": noeud["id"], "type": "terra", "reconstruit": neuf, "triangles": noeud["triangles"]["detail"]})
 
+    verifier_coutures(noeuds, aretes, reps)
     composer_usd(cache, reps, noeuds)
 
     # --- sortie : tout est réécrit, dans un ordre stable
@@ -144,3 +145,23 @@ def composer_usd(cache: Path, reps: dict, noeuds: dict):
             if not n.GetChildren():
                 raise ErreurContrat(f"composition : {n.GetPath()} ne se résout pas")
     return chemin
+
+
+def verifier_coutures(noeuds: dict, aretes: list, reps: dict, tolerance: float = 0.01):
+    """Chaque raccord région ↔ marche : le terrain de la marche reprend exactement le profil du seuil."""
+    import numpy as np
+
+    from .marche import accoler, tourner_y
+    from .region import hauteur_grille, points_profil
+
+    for ar in aretes:
+        reg, marc = (ar["a"], ar["b"]) if noeuds[ar["a"]["noeud"]]["type"] == "region" else (ar["b"], ar["a"])
+        R, M = noeuds[reg["noeud"]], noeuds[marc["noeud"]]
+        pr, pm = R["ports"][reg["port"]], M["ports"][marc["port"]]
+        theta, t = accoler(pm, pr)
+        pts = np.array([tourner_y(theta, p) + t for p in points_profil(pr["descripteur"])])
+        sol = dict(M["sol"])
+        sol["hauteurs"] = np.frombuffer((reps[M["id"]] / "fichiers" / "sol.bin").read_bytes(), dtype="<f4")
+        ecart = float(np.abs(hauteur_grille(sol, pts[:, 0], pts[:, 2]) - pts[:, 1]).max())
+        if ecart > tolerance:
+            raise ErreurContrat(f"couture {R['id']}/{reg['port']} ↔ {M['id']}/{marc['port']} : écart de {ecart:.3f} m")

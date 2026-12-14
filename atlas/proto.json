@@ -11,7 +11,20 @@
       "chemin": "../regions/canyon"
     }
   ],
-  "liaisons": [],
+  "liaisons": [
+    {
+      "id": "foret-canyon",
+      "a": {
+        "region": "foret",
+        "seuil": "sentier-ouest"
+      },
+      "b": {
+        "region": "canyon",
+        "seuil": "piste-est"
+      },
+      "archetype": "auto"
+    }
+  ],
   "depart": {
     "region": "foret"
   },

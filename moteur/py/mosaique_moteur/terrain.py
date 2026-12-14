@@ -127,7 +127,39 @@ class Terrain:
 
     # ------------------------------------------------------------- sortie
 
-    def maillage(self, couleurs, masque_cellules=None) -> Maillage:
+    def maillage(self, couleurs, masque_cellules=None, jupe: float = 0.0, bords=None) -> Maillage:
+        """Triangulation de la grille. `jupe` ajoute un rideau vertical sous les bords (masque les fentes
+        entre deux maillages voisins) ; `bords` = liste de suites d'indices de sommets (sinon le pourtour)."""
+        m = self._maillage(couleurs, masque_cellules)
+        if jupe > 0:
+            nx, nz = self.nx, self.nz
+            if bords is None:
+                bords = [
+                    list(range(nx)),
+                    [i * nx + nx - 1 for i in range(nz)],
+                    [(nz - 1) * nx + i for i in range(nx - 1, -1, -1)],
+                    [i * nx for i in range(nz - 1, -1, -1)],
+                ]
+            pts, fcs, cls = [m.points], [m.faces], [m.couleurs]
+            base = len(m.points)
+            for b in bords:
+                b = np.asarray(b)
+                if len(b) < 2:
+                    continue
+                haut = m.points[b]
+                bas = haut - [0, jupe, 0]
+                k = len(b)
+                pts.append(bas)
+                cls.append(m.couleurs[b] * 0.8)
+                for j in range(k - 1):
+                    a0, a1 = b[j], b[j + 1]
+                    c0, c1 = base + j, base + j + 1
+                    fcs.append(np.array([[a0, c0, a1], [a1, c0, c1], [a0, a1, c0], [a1, c1, c0]]))
+                base += k
+            m = Maillage(np.concatenate(pts), np.concatenate(fcs), np.concatenate(cls))
+        return m
+
+    def _maillage(self, couleurs, masque_cellules=None) -> Maillage:
         pts = np.stack([self.X.ravel(), self.h.ravel(), self.Z.ravel()], axis=1)
         nx, nz = self.nx, self.nz
         i = np.arange(nz - 1)[:, None] * nx + np.arange(nx - 1)[None, :]

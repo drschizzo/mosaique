@@ -43,9 +43,9 @@ def ecrire_maillage(stage: Usd.Stage, chemin: str, m: Maillage, materiau: str, c
     return mesh
 
 
-def ecrire_terrain(stage: Usd.Stage, chemin: str, t: Terrain, couleurs, materiau: str = "sol", masque_cellules=None):
+def ecrire_terrain(stage: Usd.Stage, chemin: str, t: Terrain, couleurs, materiau: str = "sol", masque_cellules=None, jupe: float = 10.0, bords=None):
     """Terrain : maillage rendu + grille de hauteurs complète pour les collisions (UsdPhysics)."""
-    mesh = ecrire_maillage(stage, chemin, t.maillage(couleurs, masque_cellules), materiau, collision=True)
+    mesh = ecrire_maillage(stage, chemin, t.maillage(couleurs, masque_cellules, jupe, bords), materiau, collision=True)
     p = mesh.GetPrim()
     p.CreateAttribute("mosaique:grille:origine", Sdf.ValueTypeNames.Float2, custom=True).Set(Gf.Vec2f(t.x0, t.z0))
     p.CreateAttribute("mosaique:grille:pas", Sdf.ValueTypeNames.Float, custom=True).Set(t.pas)
