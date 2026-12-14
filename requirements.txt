@@ -1,4 +1,6 @@
-usd-core==26.11
-numpy>=2.1,<3
+# Python 3.9 à 3.14. Le monde construit est identique, octet pour octet,
+# avec usd-core 26.8 / numpy 2.0 (Python 3.9) et usd-core 26.11 / numpy 2.x (Python 3.13).
+usd-core>=25.5,<27
+numpy>=1.26,<3
 jsonschema>=4.23,<5
 pytest>=8

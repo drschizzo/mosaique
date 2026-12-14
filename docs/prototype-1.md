@@ -8,7 +8,7 @@ Vidéo de la traversée A → B → A : [`media/traversee.mp4`](media/traversee.
 
 ## Lancer
 
-Prérequis : Node 22, Python 3.11 ou plus récent.
+Prérequis : Node 22, Python 3.9 à 3.14 (le `python3` fourni par macOS convient).
 
 ```bash
 npm install
