@@ -7,7 +7,7 @@
  * - les régions ne font que réagir, dans leur Worker.
  */
 import * as THREE from 'three';
-import type { Commande, Entrees, MessageVersHote } from '@mosaique/protocole';
+import type { Commande, Entrees, MessageVersHote, MessageVersRegion } from '@mosaique/protocole';
 import { adoucir, lerpAngle, lerpHeure, lumierePourHeure, type Lumiere } from '../lumiere/ChampLumiere';
 import { Chargeur, liberer } from '../monde/Chargeur';
 import { appliquer, Graphe, inverser, type Voisin } from '../monde/Graphe';
@@ -84,6 +84,13 @@ export class Hote implements MondePhysique {
   readonly ticks = new Map<string, number>();
   readonly etatMonde = new Map<string, unknown>();
   readonly evenements: EvenementHote[] = [];
+  /** Tous les messages envoyés à chaque région, à travers les suspensions : de quoi rejouer la session. */
+  readonly journaux = new Map<string, MessageVersRegion[]>();
+  /** Empreinte d'état renvoyée par chaque région à sa dernière suspension. */
+  readonly empreintesSuspension = new Map<string, string>();
+  /** Contrôles faits à chaque image (critères du prototype). */
+  readonly controles = { imagesDetailEtrangerVisible: 0, exemples: [] as string[] };
+  readonly chargements: { noeud: string; fichier: string; octets: number; telechargementMs: number; analyseMs: number; ajoutMs: number; temps: number }[] = [];
   private actions = new Map<string, Entrees['actions']>();
   private derniereVue = new Map<string, number>();
   courant: string;
@@ -174,6 +181,7 @@ export class Hote implements MondePhysique {
     this.streaming();
     const ajout = this.ajouts.shift();
     if (ajout) ajout();
+    this.controler();
     for (const nv of this.noeuds.values()) nv.instances?.mettreAJour(this.temps);
     this.lumiere = this.champLumiere();
     this.rendu.appliquerLumiere(this.lumiere);
@@ -369,6 +377,7 @@ export class Hote implements MondePhysique {
       if (nv.lointain) nv.lointain.visible = !montrerDetail && proche && id !== this.courant;
     }
     // Workers : démarrer ce qui est voulu, suspendre ce qui ne l'est plus depuis un moment
+    if (this.enPause) return;
     for (const id of workers) {
       this.derniereVue.set(id, this.temps);
       if (!this.sandboxes.has(id)) this.demarrerRegion(id);
@@ -385,33 +394,53 @@ export class Hote implements MondePhysique {
     nv.etatSol = 'pret';
   }
 
+  /** Critère : depuis l'intérieur d'une région, on ne voit des autres régions que leur lointain. */
+  private controler() {
+    if (this.graphe.noeud(this.courant).type !== 'region') return;
+    for (const [id, nv] of this.noeuds) {
+      if (id === this.courant || nv.def.type !== 'region' || !nv.groupe.visible || !nv.detail?.visible) continue;
+      this.controles.imagesDetailEtrangerVisible++;
+      if (this.controles.exemples.length < 5) this.controles.exemples.push(`${this.temps.toFixed(2)} s : détail de ${id} visible depuis ${this.courant}`);
+    }
+  }
+
+  private async mesurer(nv: NoeudVivant, fichier: string) {
+    const t0 = performance.now();
+    const { scene, octets, telechargementMs } = await this.chargeur.glbMesure(nv.def, fichier);
+    return { scene, mesure: { noeud: nv.def.id, fichier, octets, telechargementMs, analyseMs: performance.now() - t0 - telechargementMs, ajoutMs: 0, temps: this.temps } };
+  }
+
   private async chargerLointain(nv: NoeudVivant) {
     nv.etatLointain = 'en-cours';
-    const g = await this.chargeur.glb(nv.def, 'lointain.glb');
+    const { scene: g, mesure } = await this.mesurer(nv, 'lointain.glb');
     this.rendu.materiaux.adopter(g);
     g.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = false) : null));
     g.visible = false;
     this.ajouts.push(() => {
+      const t0 = performance.now();
       nv.groupe.add(g);
       this.rendu.chaufferObjet(g);
       nv.lointain = g;
       nv.etatLointain = 'pret';
+      this.chargements.push({ ...mesure, ajoutMs: performance.now() - t0 });
     });
   }
 
   private async chargerDetail(nv: NoeudVivant) {
     nv.etatDetail = 'en-cours';
-    const g = await this.chargeur.glb(nv.def, 'detail.glb');
+    const { scene: g, mesure } = await this.mesurer(nv, 'detail.glb');
     this.rendu.materiaux.adopter(g);
     g.visible = false;
     this.ajouts.push(() => {
       if (nv.etatDetail !== 'en-cours') return;
+      const t0 = performance.now();
       nv.groupe.add(g);
       this.rendu.chaufferObjet(g);
       nv.detail = g;
       nv.instances = new Instances(g, this.rendu.materiaux.get('balise'), this.rendu.materiaux.halo);
       for (const { c, temps } of nv.historique.values()) nv.instances.appliquer(c, temps);
       nv.etatDetail = 'pret';
+      this.chargements.push({ ...mesure, ajoutMs: performance.now() - t0 });
       this.journaliser({ type: 'detail-pret', noeud: nv.def.id });
     });
   }
@@ -427,7 +456,8 @@ export class Hote implements MondePhysique {
 
   private demarrerRegion(id: string) {
     const def = this.graphe.noeud(id);
-    const sb = new SandboxRegion(def, this.chargeur.urlAbsolue(def, 'comportement.js'), (s) => this.recevoir(s), this.temps);
+    if (!this.journaux.has(id)) this.journaux.set(id, []);
+    const sb = new SandboxRegion(def, this.chargeur.urlAbsolue(def, 'comportement.js'), (s) => this.recevoir(s), this.temps, this.journaux.get(id));
     this.sandboxes.set(id, sb);
     sb.envoyer({
       t: 'init',
@@ -442,8 +472,9 @@ export class Hote implements MondePhysique {
 
   private async suspendreRegion(id: string) {
     const sb = this.sandboxes.get(id)!;
-    const etat = await sb.suspendre();
+    const { etat, empreinte } = await sb.suspendre();
     this.etatsSauves.set(id, etat);
+    this.empreintesSuspension.set(id, empreinte);
     if (this.sandboxes.get(id) === sb) this.sandboxes.delete(id);
     this.journaliser({ type: 'worker-suspendu', noeud: id });
   }
@@ -539,6 +570,13 @@ export class Hote implements MondePhysique {
     const k = adoucir((s - 0.15) / 0.7);
     const col = Math.sin(Math.PI * s) ** 2 * 0.45; // la brume du col, au plus épais dans la gorge
     return lumierePourHeure(lerpHeure(la.heure, lb.heure, k), lerpAngle(la.azimut, lb.azimut, k), la.brume + (lb.brume - la.brume) * k + col);
+  }
+
+  /** Fin de session : suspend toutes les régions actives, renvoie l'empreinte finale de chacune. */
+  async terminer(): Promise<Record<string, string>> {
+    this.enPause = true;
+    await Promise.all([...this.sandboxes.keys()].filter((id) => this.sandboxes.get(id)!.etat !== 'suspension').map((id) => this.suspendreRegion(id)));
+    return Object.fromEntries(this.empreintesSuspension);
   }
 
   // ------------------------------------------------------------------- journal

@@ -10,7 +10,7 @@
     "allowImportingTsExtensions": false,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "types": []
+    "types": ["node"]
   },
   "include": ["protocole/src", "moteur/src", "sur-moteur/src", "regions/*/*.ts", "tests/**/*.ts"]
 }

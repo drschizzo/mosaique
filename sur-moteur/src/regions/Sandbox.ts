@@ -12,6 +12,7 @@ export interface SortieRegion {
 export class SandboxRegion {
   private worker: Worker;
   etat: EtatSandbox = 'demarrage';
+  /** Journal propre à ce Worker ; le host en tient aussi un par région, à travers les suspensions. */
   readonly journal: MessageVersRegion[] = [];
   derniereEmpreinte = '';
   erreurs = 0;
@@ -19,9 +20,15 @@ export class SandboxRegion {
   msTotal = 0;
   nbMessages = 0;
   readonly creeA: number;
-  private resoudreEtat: ((e: unknown) => void) | null = null;
+  private resoudreEtat: ((e: unknown, empreinte: string) => void) | null = null;
 
-  constructor(readonly noeud: NoeudMonde, urlComportement: string, private readonly recevoir: (s: SortieRegion) => void, horloge: number) {
+  constructor(
+    readonly noeud: NoeudMonde,
+    urlComportement: string,
+    private readonly recevoir: (s: SortieRegion) => void,
+    horloge: number,
+    private readonly journalRegion: MessageVersRegion[] = [],
+  ) {
     this.creeA = horloge;
     this.worker = new Worker(new URL('./bootstrap.ts', import.meta.url), { type: 'module', name: `region:${noeud.id}` });
     this.worker.onmessage = (e) => this.surMessage(e.data);
@@ -35,6 +42,7 @@ export class SandboxRegion {
   envoyer(m: MessageVersRegion) {
     if (this.etat === 'arretee' || this.etat === 'en-erreur') return;
     this.journal.push(m);
+    this.journalRegion.push(m);
     this.worker.postMessage(m);
   }
 
@@ -52,7 +60,7 @@ export class SandboxRegion {
     }
     if ('empreinte' in m) this.derniereEmpreinte = m.empreinte;
     if (m.t === 'etat' && this.resoudreEtat) {
-      this.resoudreEtat(m.etat);
+      this.resoudreEtat(m.etat, m.empreinte);
       this.resoudreEtat = null;
       return;
     }
@@ -60,15 +68,16 @@ export class SandboxRegion {
   }
 
   /** Demande l'état, puis termine le Worker. */
-  suspendre(): Promise<unknown> {
+  suspendre(): Promise<{ etat: unknown; empreinte: string }> {
     this.etat = 'suspension';
     return new Promise((ok) => {
-      this.resoudreEtat = (e) => {
+      this.resoudreEtat = (etat, empreinte) => {
         this.worker.terminate();
         this.etat = 'arretee';
-        ok(e);
+        ok({ etat, empreinte });
       };
       this.journal.push({ t: 'suspendre' });
+      this.journalRegion.push({ t: 'suspendre' });
       this.worker.postMessage({ t: 'suspendre' });
     });
   }

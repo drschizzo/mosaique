@@ -11,10 +11,12 @@
     "sur-moteur"
   ],
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.171.0",
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "gltfpack": "^1.3.0",
+    "playwright": "^1.63.0",
     "three": "^0.171.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
@@ -25,6 +27,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "monde": "cd build && ../.venv/bin/python -m mosaique_build",
     "dev": "npm run dev -w @mosaique/sur-moteur",
-    "demo": "npm run monde && npm run build -w @mosaique/sur-moteur && npm run preview -w @mosaique/sur-moteur"
+    "demo": "npm run monde && npm run build -w @mosaique/sur-moteur && npm run preview -w @mosaique/sur-moteur",
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
+    "test:build": ".venv/bin/python -m pytest -q tests/build"
   }
 }

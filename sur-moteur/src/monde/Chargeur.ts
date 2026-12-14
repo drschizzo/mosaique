@@ -30,6 +30,15 @@ export class Chargeur {
     return new Float32Array(await this.octets(noeud, noeud.sol.fichier));
   }
 
+  async glbMesure(noeud: NoeudMonde, fichier: string) {
+    const t0 = performance.now();
+    const b = await this.octets(noeud, fichier);
+    const telechargementMs = performance.now() - t0;
+    const g = await this.gltf.parseAsync(b, '');
+    g.scene.name = `${noeud.id}:${fichier}`;
+    return { scene: g.scene, octets: b.byteLength, telechargementMs };
+  }
+
   async glb(noeud: NoeudMonde, fichier: string): Promise<THREE.Group> {
     const b = await this.octets(noeud, fichier);
     const g = await this.gltf.parseAsync(b, '');

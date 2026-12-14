@@ -231,18 +231,26 @@ export function installerPilote(h: Hote, params: URLSearchParams) {
   const p = new PiloteScript(mode === 'terra' ? scenarioTerra(h) : scenarioTraversee(h), params.get('courir') !== '0');
   h.pilote = p;
   h.mesures.demarrer();
-  p.surFin = (r) => {
+  p.surFin = async (r) => {
     const bilan = h.mesures.arreter();
+    const empreintes = await h.terminer();
+    const gl = h.rendu.renderer.getContext() as WebGL2RenderingContext;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const res = {
       pilote: r,
       bilan,
       evenements: h.evenements,
-      empreintes: Object.fromEntries([...h.sandboxes].map(([id, s]) => [id, s.derniereEmpreinte])),
-      journaux: Object.fromEntries([...h.sandboxes].map(([id, s]) => [id, s.journal])),
+      controles: h.controles,
+      chargements: h.chargements,
+      empreintes,
+      journaux: Object.fromEntries(h.journaux),
       etatsSauves: Object.fromEntries(h.etatsSauves),
+      ecritures: Object.fromEntries(h.etatMonde),
       bus: h.bus.journal,
       octets: h.chargeur.octetsCharges,
-      gl: { renderer: (h.rendu.renderer.getContext() as WebGL2RenderingContext).getParameter(0x1f01) },
+      gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+      ecran: { largeur: innerWidth, hauteur: innerHeight, pixelRatio: h.rendu.renderer.getPixelRatio() },
+      agent: navigator.userAgent,
     };
     (window as any).mosaique.resultat = res;
     console.log('[mosaique] traversée terminée', JSON.stringify(bilan));
