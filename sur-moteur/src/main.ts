@@ -39,6 +39,8 @@ async function lancer() {
   accueil.addEventListener('click', entrer);
   canvas.addEventListener('click', () => hote.clavier.verrouiller());
   if (params.has('auto')) accueil.classList.add('cache');
+  // ?capture[=30] : le temps n'avance que sur appel de hote.image(1/30) (capture vidéo image par image)
+  if (params.has('capture')) hote.pasFixe = 1 / Number(params.get('capture') || 30);
   requestAnimationFrame(hote.boucle);
 }
 

@@ -29,6 +29,8 @@
     "dev": "npm run dev -w @mosaique/sur-moteur",
     "demo": "npm run monde && npm run build -w @mosaique/sur-moteur && npm run preview -w @mosaique/sur-moteur",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
-    "test:build": ".venv/bin/python -m pytest -q tests/build"
+    "test:build": ".venv/bin/python -m pytest -q tests/build",
+    "banc": "node outils/banc.mjs",
+    "video": "npm run monde && node outils/capturer-video.mjs"
   }
 }
