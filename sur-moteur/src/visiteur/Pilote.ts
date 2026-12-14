@@ -142,6 +142,7 @@ export class PiloteScript implements Pilote {
       this.suivant();
       return RIEN;
     }
+    const ecart = ecartAngle(h.visiteur.yaw, angleVers(dx, dz));
     const d = this.tourner(h, angleVers(dx, dz), dt);
     if (h.visiteur.vitesse < 0.2 && this.t > 1) this.immobile += dt;
     else this.immobile = 0;
@@ -151,7 +152,9 @@ export class PiloteScript implements Pilote {
       this.suivant();
     }
     const lent = dist < 3 && this.idx >= this.cible.length - 1;
-    return { avant: Math.abs(d) > 1.2 ? 0.2 : 1, lateral: 0, courir: this.courir && !lent, dYaw: d, dPitch: -h.visiteur.pitch * Math.min(1, dt * 2), utiliser: false };
+    // virage serré : on ralentit et on tourne d'abord (sinon on orbite autour d'une cible trop proche)
+    const virage = Math.abs(ecart);
+    return { avant: virage > 1.0 ? 0 : virage > 0.5 ? 0.35 : 1, lateral: 0, courir: this.courir && !lent && virage < 0.5, dYaw: d, dPitch: -h.visiteur.pitch * Math.min(1, dt * 2), utiliser: false };
   }
 }
 
@@ -172,7 +175,12 @@ export function scenarioTraversee(h: Hote): Etape[] {
   })!;
   const cloche = defA.interactifs[0];
   const cheminB = Object.keys(defB.chemins)[0];
-  const balise = defB.instances.find((i) => i.id.startsWith('Balises/'));
+  // la balise la plus proche de l'endroit où l'on s'arrête dans B
+  const ptsB = defB.chemins[cheminB];
+  const arret = ptsB[Math.max(1, Math.round(ptsB.length * 0.55)) - 1];
+  const balise = defB.instances
+    .filter((i) => i.id.startsWith('Balises/'))
+    .sort((p, q) => Math.hypot(p.position[0] - arret[0], p.position[2] - arret[2]) - Math.hypot(q.position[0] - arret[0], q.position[2] - arret[2]))[0];
   const sensMarche = liaison.portLa === 'a' ? 1 : -1;
   const etapes: Etape[] = [{ marque: 'depart' }];
   if (cloche) {
@@ -200,13 +208,27 @@ export function scenarioTraversee(h: Hote): Etape[] {
   return etapes;
 }
 
-/** ?pilote=traversee [&bench] : lance la traversée et publie le résultat dans window.mosaique.resultat. */
+/** Scénario terra incognita : on suit le seuil libre jusqu'à ce que le chemin s'efface. */
+export function scenarioTerra(h: Hote): Etape[] {
+  const a = h.monde.depart.region;
+  const lien = h.graphe.voisins.get(a)!.find((v) => h.graphe.noeud(v.noeud).type === 'terra');
+  if (!lien) throw new Error('aucun seuil libre depuis la région de départ');
+  const defA = h.graphe.noeud(a);
+  const port = defA.ports[lien.portIci].pos;
+  const chemin = Object.keys(defA.chemins).find((c) => {
+    const f = defA.chemins[c][defA.chemins[c].length - 1];
+    return Math.hypot(f[0] - port[0], f[2] - port[2]) < 2;
+  })!;
+  return [{ marque: 'depart' }, { suivre: { noeud: a, chemin } }, { marque: 'seuil-libre' }, { suivre: { noeud: lien.noeud, chemin: 'Axe', depuis: 'debut' } }, { marque: 'brume' }, { attendre: 2 }];
+}
+
+/** ?pilote=traversee|terra [&bench] : lance le scénario et publie le résultat dans window.mosaique.resultat. */
 export function installerPilote(h: Hote, params: URLSearchParams) {
   const mode = params.get('pilote');
   if (!mode) return;
   const vitesse = Number(params.get('vitesse') ?? 1);
   h.visiteur.multiplicateur = vitesse;
-  const p = new PiloteScript(scenarioTraversee(h), params.get('courir') !== '0');
+  const p = new PiloteScript(mode === 'terra' ? scenarioTerra(h) : scenarioTraversee(h), params.get('courir') !== '0');
   h.pilote = p;
   h.mesures.demarrer();
   p.surFin = (r) => {

@@ -121,7 +121,7 @@ def generer(g):
     fp = [g.prototype("SousBois/Prototypes/Fougere", veg.fougere()), g.prototype("SousBois/Prototypes/Buisson0", veg.buisson(0)), g.prototype("SousBois/Prototypes/Buisson1", veg.buisson(1, "#5f7535"))]
     kf = len(pf)
     idx_f = np.where(rng.uniform(0, 1, kf) < 0.8, 0, 1 + rng.integers(0, 2, kf))
-    ech_f = np.where(idx_f == 0, rng.uniform(1.0, 2.0, kf), rng.uniform(1.2, 2.6, kf))
+    ech_f = np.where(idx_f == 0, rng.uniform(0.8, 1.5, kf), rng.uniform(1.2, 2.4, kf))
     g.instancier("SousBois", fp, idx_f, pf, rng.uniform(0, 2 * np.pi, kf), ech_f, melanger(np.ones(3), c("#d8e0a0"), rng.uniform(0, 0.5, kf)))
 
     # rochers

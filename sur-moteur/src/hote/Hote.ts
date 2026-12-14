@@ -409,7 +409,7 @@ export class Hote implements MondePhysique {
       nv.groupe.add(g);
       this.rendu.chaufferObjet(g);
       nv.detail = g;
-      nv.instances = new Instances(g, this.rendu.materiaux.get('balise'));
+      nv.instances = new Instances(g, this.rendu.materiaux.get('balise'), this.rendu.materiaux.halo);
       for (const { c, temps } of nv.historique.values()) nv.instances.appliquer(c, temps);
       nv.etatDetail = 'pret';
       this.journaliser({ type: 'detail-pret', noeud: nv.def.id });
@@ -533,7 +533,7 @@ export class Hote implements MondePhysique {
     if (def.type === 'terra' || !b || !la) {
       const base = la ?? { heure: this.monde.heure, azimut: 0, brume: 0.2 };
       // terra incognita : la brume monte jusqu'à tout effacer
-      return lumierePourHeure(base.heure, base.azimut, Math.min(1, base.brume + adoucir(s * 1.15) * 0.95));
+      return lumierePourHeure(base.heure, base.azimut, Math.min(1, base.brume + adoucir((s - 0.08) * 1.25) * 0.85));
     }
     const lb = this.placements.has(b.noeud) ? this.lumiereRegion(b.noeud) : la;
     const k = adoucir((s - 0.15) / 0.7);

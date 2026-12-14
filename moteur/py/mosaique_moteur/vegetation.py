@@ -34,7 +34,7 @@ def feuillu(variante: int = 0):
 
 
 def fougere():
-    feuilles = [formes.cone(0.35, 0.5, 4, couleur=c("#5d8a3c"), base=False, phase=0.3)]
+    feuilles = [formes.cone(0.42, 0.32, 5, couleur=c("#5d8a3c"), base=False, phase=0.3), formes.cone(0.25, 0.42, 4, couleur=c("#6a9a44"), base=False, phase=1.1)]
     return [(Maillage.fusionner(feuilles), "feuillage")]
 
 

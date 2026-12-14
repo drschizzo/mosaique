@@ -1,7 +1,7 @@
 import { Hote, OPTIONS_DEFAUT } from './hote/Hote';
 import type { Monde } from './monde/types';
 import { Hud } from './ui/Hud';
-import { installerPilote } from './visiteur/Pilote';
+import { installerPilote, PiloteScript, scenarioTraversee, scenarioTerra } from './visiteur/Pilote';
 
 const params = new URLSearchParams(location.search);
 const base = params.get('monde') ?? './monde/';
@@ -20,6 +20,7 @@ async function lancer() {
   };
   const hote = new Hote(canvas, monde, base, options);
   (window as any).mosaique = hote;
+  (window as any).mosaiquePilote = { PiloteScript, scenarioTraversee, scenarioTerra };
   statut.textContent = 'Préparation de la première région…';
   await hote.demarrer();
   const hud = new Hud(hote);

@@ -22,7 +22,11 @@ export class Materiaux {
     this.table.set('balise', std({ roughness: 0.7, emissive: new THREE.Color('#ff8a2a'), emissiveIntensity: 0 }));
     this.table.set('eau', std({ roughness: 0.12, transparent: true, opacity: 0.72, depthWrite: false }));
     this.table.set('brume', new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, fog: true }));
+    this.halo = new THREE.SpriteMaterial({ map: textureHalo(), color: new THREE.Color('#ffb060'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: true });
   }
+
+  /** Halo additif des sources lumineuses (feux) : sprite, pas de lumière dynamique (pas de recompilation). */
+  readonly halo: THREE.SpriteMaterial;
 
   get(nom: string): THREE.Material {
     return this.table.get(nom) ?? this.table.get('pierre')!;
@@ -64,6 +68,25 @@ export class Materiaux {
         g.add(o);
       }
     }
+    const sp = new THREE.Sprite(this.halo);
+    sp.frustumCulled = false;
+    g.add(sp);
     return g;
   }
+}
+
+function textureHalo(): THREE.Texture {
+  const n = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, n, n);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

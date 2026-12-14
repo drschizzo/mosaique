@@ -26,7 +26,7 @@ export class Instances {
   private modeles = new Map<string, THREE.Object3D>();
   inconnues = 0;
 
-  constructor(readonly racine: THREE.Object3D, private materiauBalise: THREE.Material) {
+  constructor(readonly racine: THREE.Object3D, private materiauBalise: THREE.Material, private halo?: THREE.SpriteMaterial) {
     racine.traverse((o) => {
       const id = o.userData?.mosaique?.instance;
       if (id) {
@@ -104,6 +104,19 @@ export class Instances {
       if (!mesh.isMesh || mesh.userData.materiau !== 'balise') return;
       if (mesh.material === this.materiauBalise) mesh.material = this.materiauBalise.clone();
       (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = v;
+      if (!this.halo) return;
+      let sp = mesh.userData.halo as THREE.Sprite | undefined;
+      if (!sp) {
+        mesh.geometry.computeBoundingSphere();
+        sp = new THREE.Sprite(this.halo.clone());
+        sp.position.copy(mesh.geometry.boundingSphere!.center);
+        mesh.add(sp);
+        mesh.userData.halo = sp;
+      }
+      const k = Math.min(1.4, v / 3);
+      sp.visible = v > 0.05;
+      sp.scale.setScalar(2.6 * (0.6 + 0.4 * k));
+      (sp.material as THREE.SpriteMaterial).opacity = Math.min(1, k);
     });
   }
 

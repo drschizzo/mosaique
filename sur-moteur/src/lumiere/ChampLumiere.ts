@@ -48,8 +48,8 @@ const CLES: Cle[] = [
   { h: 8.5, soleil: hex('#ffe2b8'), i: 2.4, ciel: hex('#a9c6ea'), sol: hex('#5b5444'), amb: 0.75, zenith: hex('#4d86c9'), horizon: hex('#c6dcef'), brouillard: hex('#c4d6e6'), expo: 1.0, etoiles: 0 },
   { h: 13, soleil: hex('#fff4e0'), i: 3.0, ciel: hex('#b4d2f2'), sol: hex('#5e5a48'), amb: 0.8, zenith: hex('#3f7fcf'), horizon: hex('#cfe3f4'), brouillard: hex('#c8dbea'), expo: 1.0, etoiles: 0 },
   { h: 17, soleil: hex('#ffd9a0'), i: 2.6, ciel: hex('#b0c4e0'), sol: hex('#635646'), amb: 0.72, zenith: hex('#4a7cc0'), horizon: hex('#e8d8c0'), brouillard: hex('#d6cfc4'), expo: 1.0, etoiles: 0 },
-  { h: 19.2, soleil: hex('#ff9e50'), i: 2.0, ciel: hex('#a98fb0'), sol: hex('#5a3f35'), amb: 0.6, zenith: hex('#3d4f8a'), horizon: hex('#ffb070'), brouillard: hex('#d9a07c'), expo: 1.05, etoiles: 0 },
-  { h: 20.1, soleil: hex('#ff6a3a'), i: 1.45, ciel: hex('#7f6a9c'), sol: hex('#4a2e2c'), amb: 0.55, zenith: hex('#2a3168'), horizon: hex('#ff8a50'), brouillard: hex('#b0705c'), expo: 1.1, etoiles: 0.15 },
+  { h: 19.2, soleil: hex('#ffb070'), i: 1.9, ciel: hex('#b4a2c0'), sol: hex('#6a5048'), amb: 0.72, zenith: hex('#3d4f8a'), horizon: hex('#ffb070'), brouillard: hex('#d9a888'), expo: 1.05, etoiles: 0 },
+  { h: 20.1, soleil: hex('#ff9a62'), i: 1.25, ciel: hex('#9c8cbc'), sol: hex('#6a4c46'), amb: 0.78, zenith: hex('#28336e'), horizon: hex('#ff9a5c'), brouillard: hex('#b88472'), expo: 1.12, etoiles: 0.18 },
   { h: 21.3, soleil: hex('#a05060'), i: 0.15, ciel: hex('#383d68'), sol: hex('#1a1520'), amb: 0.42, zenith: hex('#0e1230'), horizon: hex('#4a3050'), brouillard: hex('#30283e'), expo: 1.15, etoiles: 0.7 },
   { h: 24, soleil: hex('#6070a0'), i: 0.0, ciel: hex('#1a2440'), sol: hex('#0c0f18'), amb: 0.35, zenith: hex('#05070f'), horizon: hex('#141c33'), brouillard: hex('#121a2c'), expo: 1.2, etoiles: 1 },
 ];

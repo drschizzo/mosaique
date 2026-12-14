@@ -7,7 +7,7 @@ from mosaique_moteur.couleurs import hex_vers_srgb as c, melanger
 from mosaique_moteur.maillage import Maillage
 from mosaique_moteur.terrain import densifier, distance_polyligne, lisser01
 
-STRATES = ["#b5583a", "#c7764a", "#d99a68", "#b8623f", "#e0b484", "#a84d34", "#cf8656", "#e8c49a"]
+STRATES = ["#b0684a", "#c48660", "#d6a676", "#b9745a", "#dcbc90", "#a8644e", "#c99670", "#e2cba4"]
 
 
 def terrasses(t, n=7, durete=0.75):
@@ -59,8 +59,10 @@ def generer(g):
     pente = t.pente()
     hauteur_rel = (t.h - fond) / np.maximum(plateau - fond, 1)
     bande = (t.h + 1.8 * fbm2(X * 0.3, Z * 0.3, 21, 2, 4.0)) / 3.2
-    idx = np.floor(bande).astype(int) % len(STRATES)
-    strates = np.array([c(h) for h in STRATES])[idx]
+    pal = np.array([c(h) for h in STRATES])
+    i0 = np.floor(bande).astype(int)
+    f = lisser01((bande - i0 - 0.35) / 0.3)[..., None]  # strates franches mais sans crénelage
+    strates = pal[i0 % len(pal)] * (1 - f) + pal[(i0 + 1) % len(pal)] * f
     strates = strates * (0.9 + 0.12 * fbm2(X, Z, 31, 2, 3.0))[..., None]
     sable = melanger(c("#d8b483"), c("#c9a06e"), 0.5 + fbm2(X, Z, 41, 3, 9.0))
     col = melanger(sable, strates, lisser01((pente - 0.35) / 0.3) + lisser01((hauteur_rel - 0.12) / 0.08))
