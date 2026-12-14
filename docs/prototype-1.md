@@ -22,7 +22,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 npm run demo
 ```
 
-`npm run demo` construit le monde (`dist/monde`), puis le client de production, et le sert sur <http://localhost:4173>. Pendant le développement, on utilise plutôt `npm run monde` puis `npm run dev`. Il faut relancer Vite après chaque build du monde.
+`npm run demo` construit le monde (`dist/monde`), puis le client de production, et le sert sur <http://localhost:4173>. Pendant le développement, on utilise plutôt `npm run dev` (<http://localhost:5173>) : il construit d'abord le monde (en quelques secondes quand rien n'a changé, grâce au cache), puis lance Vite. Après une modification d'une région, relancer `npm run monde` puis recharger la page suffit.
 
 Commandes : <kbd>W A S D</kbd> ou <kbd>Z Q S D</kbd> pour marcher, <kbd>Maj</kbd> pour courir, la souris pour regarder, <kbd>E</kbd> pour sonner la cloche et <kbd>F3</kbd> pour les détails (graphe, Workers, chargements, lumière). En mode détails, <kbd>T</kbd> téléporte d'une région à l'autre (outil de débogage du jalon 3).
 

@@ -10,7 +10,11 @@ async function lancer() {
   const accueil = document.getElementById('accueil')!;
   const statut = document.getElementById('statut')!;
   const canvas = document.getElementById('vue') as HTMLCanvasElement;
-  const monde: Monde = await (await fetch(`${base}monde.json`)).json();
+  const reponse = await fetch(`${base}monde.json`);
+  if (!reponse.ok || !(reponse.headers.get('content-type') ?? '').includes('json')) {
+    throw new Error(`monde introuvable (${base}monde.json). Construisez-le avec « npm run monde », puis rechargez la page.`);
+  }
+  const monde: Monde = await reponse.json();
   if (monde.protocole !== '0.1') throw new Error(`protocole ${monde.protocole} non reconnu`);
   const options = {
     ...OPTIONS_DEFAUT,
